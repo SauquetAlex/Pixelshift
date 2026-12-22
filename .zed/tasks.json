@@ -9,6 +9,6 @@
   },
   {
     "label": "pre-push checks",
-    "command": "uv run ruff check . && uv run ruff format --check . && uv run pytest"
+    "command": "uv run ruff check . && uv run ruff format --check . && uv run pydoclint src && uv run pytest"
   }
 ]

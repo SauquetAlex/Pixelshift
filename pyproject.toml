@@ -23,12 +23,24 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "pydoclint>=0.12.0",
     "pytest>=9.2.0",
     "ruff>=0.17.8",
 ]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP", "SIM", "N"]
+select = ["E", "F", "I", "B", "UP", "SIM", "N", "D"]
+extend-select = ["D401"]  # imperative mood (off by default in google convention)
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D"] # No docstrings on test functions.
+
+[tool.pydoclint]
+style = "google"
+exclude = "tests"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
