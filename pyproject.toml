@@ -7,7 +7,12 @@ authors = [
     { name = "Alexandre Sauquet", email = "alex@sauquet.ai" }
 ]
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "gradio>=6.34.0",
+    "numpy>=2.5.5",
+    "pillow>=13.0.0",
+    "scipy>=1.18.1",
+]
 
 [project.scripts]
 pixelshift = "pixelshift:main"
