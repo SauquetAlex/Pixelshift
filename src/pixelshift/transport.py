@@ -43,6 +43,7 @@ def sliced_optimal_transport(
     verbose: bool = False,
     interpolate: float = 1.0,
     tol: float = 0.1,
+    parallel: bool = True,
 ) -> np.ndarray:
     """Compute the sliced optimal transport between two point clouds.
 
@@ -54,6 +55,7 @@ def sliced_optimal_transport(
         verbose (bool): Whether to print progress (TQDM).
         interpolate (float): The interpolation factor.
         tol (float): The tolerance for convergence.
+        parallel (bool): Whether to use parallel processing.
 
     Returns:
         np.ndarray: The sliced optimal transport matrix.
@@ -77,7 +79,8 @@ def sliced_optimal_transport(
             # one rng per thread
             rngs = rng.spawn(batch_size)
 
-            moves = pool.map(_move, repeat(moved), repeat(target), directions, rngs)
+            run = pool.map if parallel else map
+            moves = run(_move, repeat(moved), repeat(target), directions, rngs)
             moves_agg = sum(moves) / batch_size
             moved += moves_agg
 
