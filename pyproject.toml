@@ -44,4 +44,5 @@ exclude = "tests"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["tests"]  # lets tests import helpers from tests/utils.py
 addopts = ["--import-mode=importlib"]
