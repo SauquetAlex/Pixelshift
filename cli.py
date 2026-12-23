@@ -1,32 +1,74 @@
 """File for manual testing of code."""
 
-import sys
+import argparse
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
 from pixelshift.prepare import load_image, to_points
+from pixelshift.transport import sliced_optimal_transport
+
+
+def save(img: np.ndarray, name: str) -> None:
+    """Save an RGB grid in outputs/."""
+    Path("outputs").mkdir(exist_ok=True)
+    Image.fromarray(img.clip(0, 255).astype(np.uint8)).save(f"outputs/{name}")
+    print(f"Saved outputs/{name}")
+
+
+def prepare(args: argparse.Namespace) -> None:
+    """Load image and print points."""
+    img = load_image(args.path, size=args.size)
+    points = to_points(img, lam=args.lam)
+    with np.printoptions(precision=3, suppress=True, floatmode="fixed"):
+        print(points)  # R, G, B, lam * row, lam * col
+        print(len(points))  # should be size**2
+    save(img, Path(args.path).name)
+
+
+def transport(args: argparse.Namespace) -> None:
+    """Move the source colors towards the target colors."""
+    source = to_points(load_image(args.source, size=args.size), lam=0)[:, :3]
+    target = to_points(load_image(args.target, size=args.size), lam=0)[:, :3]
+    moved = sliced_optimal_transport(
+        source,
+        target,
+        iter=args.iter,
+        batch_size=args.batch_size,
+        verbose=True,
+        interpolate=args.interpolate,
+        noise=args.noise,
+    )
+
+    img = moved[:, :3].reshape(args.size, args.size, 3)
+    save(img, f"{Path(args.source).stem}_to_{Path(args.target).stem}.png")
 
 
 def main() -> None:
-    """Load image and prints points."""
-    if len(sys.argv) < 1:
-        raise ValueError("No path provided")
+    """Run the chosen subcommand."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(required=True)
 
-    path = sys.argv[1]
-    size = int(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2].isdigit() else 512
+    p = sub.add_parser("prepare", help="load an image and print its points")
+    p.add_argument("path")
+    p.add_argument("--size", type=int, default=512)
+    p.add_argument("--lam", type=float, default=0.0)
+    p.set_defaults(func=prepare)
 
-    img = load_image(path, size=size)
-    points = to_points(img, lam=0.0)
-    with np.printoptions(precision=3, suppress=True, floatmode="fixed"):
-        print(points)  # RGB lamb * row, lamb * col
-        print(len(points))  # should be 512**2 = 262144
+    p = sub.add_parser("transport", help="move source colors towards target")
+    p.add_argument("source")
+    p.add_argument("target")
+    p.add_argument("--size", type=int, default=512)
+    p.add_argument("--iter", type=int, default=100)
+    p.add_argument("--batch_size", type=int, default=4)
+    p.add_argument("--interpolate", type=float, default=1.0)
+    p.add_argument("--noise", type=float, default=1e-6)
+    p.add_argument("--tol", type=float, default=1e-6)
+    p.set_defaults(func=transport)
 
-    # Save img in outputs/
-    file_name = Path(path).name
-    img = img.astype(np.uint8)
-    Image.fromarray(img).save("outputs/" + file_name)
+    args = parser.parse_args()
+    args.func(args)
 
 
 if __name__ == "__main__":
