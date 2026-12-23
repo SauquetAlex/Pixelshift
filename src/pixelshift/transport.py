@@ -1,7 +1,38 @@
 """Sliced Optimal Transport."""
 
+from concurrent.futures import ThreadPoolExecutor
+from itertools import repeat
+
 import numpy as np
 from tqdm import tqdm
+
+
+def _move(
+    moved: np.ndarray,
+    target: np.ndarray,
+    d: np.ndarray,
+    rng: np.random.Generator,
+) -> np.ndarray:
+    """Compute the displacement of each point along direction d.
+
+    Args:
+        moved (np.ndarray): The moved point cloud.
+        target (np.ndarray): The target point cloud.
+        d (np.ndarray): The direction vector.
+        rng (np.random.Generator): The random number generator.
+
+    Returns:
+        np.ndarray: The displacement of each point along direction d.
+    """
+    proj = moved @ d
+
+    # Shuffle before sort so ties are in random order. (to prevent "blocky" artifacts)
+    perm = rng.permutation(len(proj))
+    order = perm[np.argsort(proj[perm])]
+
+    gap = np.empty_like(proj)
+    gap[order] = np.sort(target @ d) - proj[order]
+    return np.outer(gap, d)
 
 
 def sliced_optimal_transport(
@@ -11,7 +42,7 @@ def sliced_optimal_transport(
     batch_size: int = 1,
     verbose: bool = False,
     interpolate: float = 1.0,
-    tol: float = 1e-3,
+    tol: float = 0.1,
 ) -> np.ndarray:
     """Compute the sliced optimal transport between two point clouds.
 
@@ -37,30 +68,22 @@ def sliced_optimal_transport(
 
     moved = source.copy()
 
-    for _ in tqdm(range(iter), disable=not verbose):
-        # Random direction vectors of length 1
-        directions = rng.normal(size=(batch_size, source.shape[1]))
-        directions /= np.linalg.norm(directions, axis=1, keepdims=True)
+    with ThreadPoolExecutor() as pool:
+        for _ in tqdm(range(iter), disable=not verbose):
+            # Random direction vectors of length 1
+            directions = rng.normal(size=(batch_size, source.shape[1]))
+            directions /= np.linalg.norm(directions, axis=1, keepdims=True)
 
-        moves_agg = np.zeros_like(moved)
+            # one rng per thread
+            rngs = rng.spawn(batch_size)
 
-        for d in directions:
-            proj_moved = moved @ d
-            proj_target = target @ d
+            moves = pool.map(_move, repeat(moved), repeat(target), directions, rngs)
+            moves_agg = sum(moves) / batch_size
+            moved += moves_agg
 
-            # Sort points but using a random tie-breaker (to prevent "blocky" artifacts)
-            order_moved = np.lexsort((rng.random(len(proj_moved)), proj_moved))
-            order_target = np.argsort(proj_target)
-
-            gap = proj_target[order_target] - proj_moved[order_moved]
-            moves_agg[order_moved] += np.outer(gap, d)
-
-        moves_agg /= batch_size
-        moved += moves_agg
-
-        # RMS distance moved per point
-        delta = np.sqrt(np.mean(np.sum(moves_agg**2, axis=1)))
-        if delta < tol:
-            break
+            # RMS distance moved per point
+            delta = np.sqrt(np.mean(np.sum(moves_agg**2, axis=1)))
+            if delta < tol:
+                break
 
     return (1 - interpolate) * source + interpolate * moved

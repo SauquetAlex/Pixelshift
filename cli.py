@@ -62,7 +62,6 @@ def main() -> None:
     p.add_argument("--iter", type=int, default=100)
     p.add_argument("--batch_size", type=int, default=4)
     p.add_argument("--interpolate", type=float, default=1.0)
-    p.add_argument("--tol", type=float, default=1e-3)
     p.set_defaults(func=transport)
 
     args = parser.parse_args()
