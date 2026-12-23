@@ -38,7 +38,6 @@ def transport(args: argparse.Namespace) -> None:
         batch_size=args.batch_size,
         verbose=True,
         interpolate=args.interpolate,
-        noise=args.noise,
     )
 
     img = moved[:, :3].reshape(args.size, args.size, 3)
@@ -63,8 +62,7 @@ def main() -> None:
     p.add_argument("--iter", type=int, default=100)
     p.add_argument("--batch_size", type=int, default=4)
     p.add_argument("--interpolate", type=float, default=1.0)
-    p.add_argument("--noise", type=float, default=1e-6)
-    p.add_argument("--tol", type=float, default=1e-6)
+    p.add_argument("--tol", type=float, default=1e-3)
     p.set_defaults(func=transport)
 
     args = parser.parse_args()

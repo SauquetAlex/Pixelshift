@@ -11,8 +11,7 @@ def sliced_optimal_transport(
     batch_size: int = 1,
     verbose: bool = False,
     interpolate: float = 1.0,
-    noise: float = 0,
-    tol: float = 1e-6,
+    tol: float = 1e-3,
 ) -> np.ndarray:
     """Compute the sliced optimal transport between two point clouds.
 
@@ -23,7 +22,6 @@ def sliced_optimal_transport(
         batch_size (int): The batch size.
         verbose (bool): Whether to print progress (TQDM).
         interpolate (float): The interpolation factor.
-        noise (float): The noise factor to break ties.
         tol (float): The tolerance for convergence.
 
     Returns:
@@ -37,7 +35,7 @@ def sliced_optimal_transport(
 
     rng = np.random.default_rng(42)
 
-    moved = source.copy() + rng.uniform(-noise, noise, source.shape)
+    moved = source.copy()
 
     for _ in tqdm(range(iter), disable=not verbose):
         # Random direction vectors of length 1
@@ -50,7 +48,8 @@ def sliced_optimal_transport(
             proj_moved = moved @ d
             proj_target = target @ d
 
-            order_moved = np.argsort(proj_moved)
+            # Sort points but using a random tie-breaker (to prevent "blocky" artifacts)
+            order_moved = np.lexsort((rng.random(len(proj_moved)), proj_moved))
             order_target = np.argsort(proj_target)
 
             gap = proj_target[order_target] - proj_moved[order_moved]
