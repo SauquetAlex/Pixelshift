@@ -7,7 +7,7 @@ import numpy as np
 from PIL import Image
 
 from pixelshift.prepare import load_image, to_points
-from pixelshift.transport import sliced_optimal_transport
+from pixelshift.transport import sinkhorn_optimal_transport, sliced_optimal_transport
 
 
 def save(img: np.ndarray, name: str) -> None:
@@ -31,14 +31,22 @@ def transport(args: argparse.Namespace) -> None:
     """Move the source colors towards the target colors."""
     source = to_points(load_image(args.source, size=args.size), lam=0)[:, :3]
     target = to_points(load_image(args.target, size=args.size), lam=0)[:, :3]
-    moved = sliced_optimal_transport(
-        source,
-        target,
-        iter=args.iter,
-        batch_size=args.batch_size,
-        verbose=True,
-        interpolate=args.interpolate,
-    )
+    if args.use_sinkhorn:
+        moved = sinkhorn_optimal_transport(
+            source,
+            target,
+            iter=args.iter,
+            verbose=True,
+        )
+    else:
+        moved = sliced_optimal_transport(
+            source,
+            target,
+            iter=args.iter,
+            batch_size=args.batch_size,
+            verbose=True,
+            interpolate=args.interpolate,
+        )
 
     img = moved[:, :3].reshape(args.size, args.size, 3)
     save(img, f"{Path(args.source).stem}_to_{Path(args.target).stem}.png")
@@ -62,6 +70,7 @@ def main() -> None:
     p.add_argument("--iter", type=int, default=100)
     p.add_argument("--batch_size", type=int, default=4)
     p.add_argument("--interpolate", type=float, default=1.0)
+    p.add_argument("--use_sinkhorn", action="store_true")
     p.set_defaults(func=transport)
 
     args = parser.parse_args()
