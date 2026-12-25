@@ -63,10 +63,13 @@ def match_pixels(args: argparse.Namespace) -> None:
         iter=args.iter,
         batch_size=args.batch_size,
         verbose=True,
+        parallel=not args.no_parallel,
     )
 
     # taken_by[j] is the source pixel that lands at position j
-    taken_by = match(moved, target, k=args.k, verbose=True)
+    taken_by = match(
+        moved, target, k=args.k, verbose=True, parallel=not args.no_parallel
+    )
     # Gets RGB channels only
     img = source[taken_by, :3].reshape(args.size, args.size, 3)
     save(img, f"{Path(args.source).stem}_to_{Path(args.target).stem}_match.png")
@@ -101,6 +104,7 @@ def main() -> None:
     p.add_argument("--batch_size", type=int, default=4)
     p.add_argument("--k", type=int, default=16)
     p.add_argument("--lam", type=float, default=0.1)
+    p.add_argument("--no_parallel", action="store_true", help="use a single core")
     p.set_defaults(func=match_pixels)
 
     args = parser.parse_args()
