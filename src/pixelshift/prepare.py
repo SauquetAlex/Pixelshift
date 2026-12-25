@@ -46,8 +46,7 @@ def to_points(img: np.ndarray, lam: float = 0.0) -> np.ndarray:
             R, G, B, lam * row, lam * col, with row and col scaled to [0, 255].
 
     Raises:
-        ValueError: If the image is not RGB or not square. Or if lam is not
-            between 0 and 1.
+        ValueError: If the image is not RGB or not square. Or if lam is negative.
     """
     if img.ndim != 3 or img.shape[2] != 3:
         raise ValueError("image must be RGB")
@@ -55,8 +54,8 @@ def to_points(img: np.ndarray, lam: float = 0.0) -> np.ndarray:
     if img.shape[0] != img.shape[1]:
         raise ValueError("image must be square")
 
-    if lam < 0.0 or lam > 1.0:
-        raise ValueError("lam must be between 0 and 1")
+    if lam < 0.0:
+        raise ValueError("lam must be non-negative")
 
     n = img.shape[0]
 
