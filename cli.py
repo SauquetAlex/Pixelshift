@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from pixelshift.match import match
+from pixelshift.pipeline import rearrange
 from pixelshift.prepare import load_image, to_points
 from pixelshift.transport import sinkhorn_optimal_transport, sliced_optimal_transport
 
@@ -55,24 +55,20 @@ def transport(args: argparse.Namespace) -> None:
 
 def match_pixels(args: argparse.Namespace) -> None:
     """Rearrange the source pixels to look like the target."""
-    source = to_points(load_image(args.source, size=args.size), lam=args.lam)
-    target = to_points(load_image(args.target, size=args.size), lam=args.lam)
-    moved = sliced_optimal_transport(
-        source,
-        target,
-        iter=args.iter,
+    result = rearrange(
+        args.source,
+        args.target,
+        size=args.size,
+        lam=args.lam,
+        iterations=args.iter,
         batch_size=args.batch_size,
-        verbose=True,
+        k=args.k,
         parallel=not args.no_parallel,
     )
-
-    # taken_by[j] is the source pixel that lands at position j
-    taken_by = match(
-        moved, target, k=args.k, verbose=True, parallel=not args.no_parallel
+    save(
+        result["still"],
+        f"{Path(args.source).stem}_to_{Path(args.target).stem}_match.png",
     )
-    # Gets RGB channels only
-    img = source[taken_by, :3].reshape(args.size, args.size, 3)
-    save(img, f"{Path(args.source).stem}_to_{Path(args.target).stem}_match.png")
 
 
 def main() -> None:
