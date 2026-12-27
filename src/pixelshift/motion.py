@@ -58,8 +58,8 @@ def straight_paths(
         n_frames (int): The number of frames to generate
         smooth (bool, optional): Whether to use a smoothstep function. Defaults to True.
 
-    Returns:
-        Iterator[np.ndarray]: An iterator of 2D arrays representing the path of each pixel
+    Yields:
+        np.ndarray: A 2D array representing the path of a single pixel
 
     Raises:
         ValueError: If n_frames is less than 2
