@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+from pixelshift.motion import endpoints, straight_paths
 from pixelshift.pipeline import rearrange
 from pixelshift.prepare import load_image, to_points
 from pixelshift.transport import sinkhorn_optimal_transport, sliced_optimal_transport
@@ -71,6 +72,26 @@ def match_pixels(args: argparse.Namespace) -> None:
     )
 
 
+def motion(args: argparse.Namespace) -> None:
+    """Save a rough GIF of the pixels moving, without filling the holes."""
+    result = rearrange(args.source, args.target, size=args.size, lam=args.lam)
+    start, end = endpoints(result["taken_by"], args.size)
+
+    frames = []
+    for positions in straight_paths(start, end, args.frames, args.smooth):
+        # Paint each pixel on its nearest cell, leaving empty cells black
+        rows, cols = positions.round().astype(int).T
+        img = np.zeros((args.size, args.size, 3), dtype=np.uint8)
+        img[rows, cols] = result["colors"]
+        big = (args.size * 3, args.size * 3)
+        frames.append(Image.fromarray(img).resize(big, Image.Resampling.NEAREST))
+
+    Path("outputs").mkdir(exist_ok=True)
+    path = f"outputs/{Path(args.source).stem}_to_{Path(args.target).stem}_rough.gif"
+    frames[0].save(path, save_all=True, append_images=frames[1:], duration=30, loop=0)
+    print(f"Saved {path}")
+
+
 def main() -> None:
     """Run the chosen subcommand."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -100,8 +121,17 @@ def main() -> None:
     p.add_argument("--batch_size", type=int, default=4)
     p.add_argument("--k", type=int, default=16)
     p.add_argument("--lam", type=float, default=0.1)
-    p.add_argument("--no_parallel", action="store_true", help="use a single core")
+    p.add_argument("--no_parallel", action="store_true")
     p.set_defaults(func=match_pixels)
+
+    p = sub.add_parser("motion", help="save a rough GIF of the pixels moving")
+    p.add_argument("source")
+    p.add_argument("target")
+    p.add_argument("--size", type=int, default=128)
+    p.add_argument("--lam", type=float, default=0.1)
+    p.add_argument("--frames", type=int, default=60)
+    p.add_argument("--smooth", action="store_true")
+    p.set_defaults(func=motion)
 
     args = parser.parse_args()
     args.func(args)
