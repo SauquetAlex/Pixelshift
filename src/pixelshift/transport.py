@@ -44,7 +44,7 @@ def sliced_optimal_transport(
     verbose: bool = False,
     interpolate: float = 1.0,
     tol: float = 0.1,
-    parallel: bool = True,
+    parallel: bool = False,
 ) -> np.ndarray:
     """Compute the sliced optimal transport between two point clouds.
 
@@ -134,6 +134,7 @@ def sinkhorn_optimal_transport(
     closeness = np.exp(-cost / (epsilon * cost.mean()))
 
     # Alternate between fixing the row totals and the column totals
+    row_scale = np.ones(n)
     col_scale = np.ones(m)
     for _ in tqdm(range(iter), disable=not verbose):
         row_scale = source_mass / (closeness @ col_scale)

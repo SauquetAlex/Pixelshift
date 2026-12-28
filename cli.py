@@ -5,12 +5,10 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from tqdm import tqdm
 
-from pixelshift.motion import endpoints, straight_paths
-from pixelshift.pipeline import rearrange
+from pixelshift.pipeline import animate, rearrange
 from pixelshift.prepare import load_image, to_points
-from pixelshift.render import voronoi_frame
+from pixelshift.render import save_gif
 from pixelshift.transport import sinkhorn_optimal_transport, sliced_optimal_transport
 
 
@@ -50,6 +48,7 @@ def transport(args: argparse.Namespace) -> None:
             batch_size=args.batch_size,
             verbose=True,
             interpolate=args.interpolate,
+            parallel=True,
         )
 
     img = moved[:, :3].reshape(args.size, args.size, 3)
@@ -67,6 +66,7 @@ def match_pixels(args: argparse.Namespace) -> None:
         batch_size=args.batch_size,
         k=args.k,
         parallel=not args.no_parallel,
+        verbose=True,
     )
     save(
         result["still"],
@@ -75,28 +75,30 @@ def match_pixels(args: argparse.Namespace) -> None:
 
 
 def motion(args: argparse.Namespace) -> None:
-    """Save a rough GIF of the pixels moving, without filling the holes."""
-    result = rearrange(args.source, args.target, size=args.size, lam=args.lam)
-    start, end = endpoints(result["taken_by"], args.size)
-
-    frames = []
-    paths = straight_paths(start, end, args.frames, args.smooth)
-    for positions in tqdm(paths, total=args.frames, desc="Rendering"):
-        img = voronoi_frame(
-            positions=positions,
-            colors=result["colors"],
-            size=args.size,
-            scale=args.scale,
-        )
-        frames.append(Image.fromarray(img))
-
-    if args.boomerang:
-        frames = frames + frames[-2:0:-1]
+    """Save a GIF of the source pixels flying to their matched positions."""
+    result = rearrange(
+        args.target,
+        args.source,
+        size=args.size,
+        lam=args.lam,
+        parallel=True,
+        verbose=True,
+    )
+    frames = animate(
+        result["taken_by"],
+        result["colors"],
+        size=args.size,
+        n_frames=args.frames,
+        scale=args.scale,
+        smooth=args.smooth,
+        parallel=True,
+        verbose=True,
+    )
 
     Path("outputs").mkdir(exist_ok=True)
     path = f"outputs/{Path(args.source).stem}_to_{Path(args.target).stem}.gif"
     print("Saving GIF...")
-    frames[0].save(path, save_all=True, append_images=frames[1:], duration=30, loop=0)
+    save_gif(frames, path, boomerang=args.boomerang)
     print(f"Saved {path}")
 
 

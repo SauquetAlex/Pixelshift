@@ -44,7 +44,7 @@ def match(
     target: np.ndarray,
     k: int = 16,
     verbose: bool = False,
-    parallel: bool = True,
+    parallel: bool = False,
 ) -> np.ndarray:
     """Give every source point a match from the target according to the OT solution.
 

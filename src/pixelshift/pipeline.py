@@ -2,9 +2,13 @@
 
 from pathlib import Path
 
+import numpy as np
+from tqdm import tqdm
+
 from pixelshift.match import match
+from pixelshift.motion import endpoints, straight_paths
 from pixelshift.prepare import load_image, to_points
-from pixelshift.render import render_still
+from pixelshift.render import render_still, voronoi_frame
 from pixelshift.transport import sliced_optimal_transport
 
 
@@ -16,7 +20,8 @@ def rearrange(
     iterations: int = 100,
     batch_size: int = 4,
     k: int = 16,
-    parallel: bool = True,
+    parallel: bool = False,
+    verbose: bool = False,
 ) -> dict:
     """Rearrange the source pixels to look like the target.
 
@@ -29,6 +34,7 @@ def rearrange(
         batch_size (int): The number of directions per iteration.
         k (int): The number of nearest neighbors to consider.
         parallel (bool): Whether to use parallel processing.
+        verbose (bool): Whether to print progress.
 
     Returns:
         dict: The "still" image, "taken_by" and the source "colors".
@@ -40,14 +46,49 @@ def rearrange(
         target,
         iter=iterations,
         batch_size=batch_size,
-        verbose=True,
+        verbose=verbose,
         parallel=parallel,
     )
 
     # taken_by[j] is the source pixel that lands at position j
-    taken_by = match(moved, target, k=k, verbose=True, parallel=parallel)
+    taken_by = match(moved, target, k=k, verbose=verbose, parallel=parallel)
     # Gets RGB channels only
     colors = source[:, :3]
     still = render_still(colors, taken_by, size)
 
     return {"still": still, "taken_by": taken_by, "colors": colors}
+
+
+def animate(
+    taken_by: np.ndarray,
+    colors: np.ndarray,
+    size: int,
+    n_frames: int = 60,
+    scale: int = 3,
+    smooth: bool = True,
+    parallel: bool = False,
+    verbose: bool = False,
+) -> list[np.ndarray]:
+    """Render the source pixels flying to their matched positions.
+
+    Args:
+        taken_by (np.ndarray): The matching from rearrange().
+        colors (np.ndarray): The source colors from rearrange().
+        size (int): The grid size used in rearrange().
+        n_frames (int): The number of frames to render.
+        scale (int): The number of output pixels per grid cell.
+        smooth (bool): Whether to ease the motion in and out.
+        parallel (bool): Whether to use parallel processing.
+        verbose (bool): Whether to print progress.
+
+    Returns:
+        list[np.ndarray]: The [size * scale, size * scale, 3] uint8 frames.
+    """
+    start, end = endpoints(taken_by, size)
+    paths = straight_paths(start, end, n_frames, smooth)
+    return [
+        voronoi_frame(positions, colors, size, scale, parallel)
+        for positions in tqdm(
+            paths, total=n_frames, desc="Rendering", disable=not verbose
+        )
+    ]
