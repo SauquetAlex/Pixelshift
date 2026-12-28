@@ -70,7 +70,7 @@ def match(
     taken_by = np.full(len(target), -1, dtype=int)
     unmatched = np.arange(len(desired))
 
-    bar = tqdm(total=len(unmatched), disable=not verbose)
+    bar = tqdm(total=len(unmatched), desc="Matching", disable=not verbose)
     while len(unmatched) > 0:
         free = np.flatnonzero(taken_by == -1)
         curr_k = min(k, len(free))

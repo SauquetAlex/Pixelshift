@@ -5,10 +5,12 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
+from tqdm import tqdm
 
 from pixelshift.motion import endpoints, straight_paths
 from pixelshift.pipeline import rearrange
 from pixelshift.prepare import load_image, to_points
+from pixelshift.render import voronoi_frame
 from pixelshift.transport import sinkhorn_optimal_transport, sliced_optimal_transport
 
 
@@ -78,16 +80,22 @@ def motion(args: argparse.Namespace) -> None:
     start, end = endpoints(result["taken_by"], args.size)
 
     frames = []
-    for positions in straight_paths(start, end, args.frames, args.smooth):
-        # Paint each pixel on its nearest cell, leaving empty cells black
-        rows, cols = positions.round().astype(int).T
-        img = np.zeros((args.size, args.size, 3), dtype=np.uint8)
-        img[rows, cols] = result["colors"]
-        big = (args.size * 3, args.size * 3)
-        frames.append(Image.fromarray(img).resize(big, Image.Resampling.NEAREST))
+    paths = straight_paths(start, end, args.frames, args.smooth)
+    for positions in tqdm(paths, total=args.frames, desc="Rendering"):
+        img = voronoi_frame(
+            positions=positions,
+            colors=result["colors"],
+            size=args.size,
+            scale=args.scale,
+        )
+        frames.append(Image.fromarray(img))
+
+    if args.boomerang:
+        frames = frames + frames[-2:0:-1]
 
     Path("outputs").mkdir(exist_ok=True)
-    path = f"outputs/{Path(args.source).stem}_to_{Path(args.target).stem}_rough.gif"
+    path = f"outputs/{Path(args.source).stem}_to_{Path(args.target).stem}.gif"
+    print("Saving GIF...")
     frames[0].save(path, save_all=True, append_images=frames[1:], duration=30, loop=0)
     print(f"Saved {path}")
 
@@ -131,6 +139,8 @@ def main() -> None:
     p.add_argument("--lam", type=float, default=0.1)
     p.add_argument("--frames", type=int, default=60)
     p.add_argument("--smooth", action="store_true")
+    p.add_argument("--scale", type=int, default=3)
+    p.add_argument("--boomerang", action="store_true")
     p.set_defaults(func=motion)
 
     args = parser.parse_args()

@@ -72,7 +72,7 @@ def sliced_optimal_transport(
     moved = source.copy()
 
     with ThreadPoolExecutor() as pool:
-        for _ in tqdm(range(iter), disable=not verbose):
+        for _ in tqdm(range(iter), desc="Transport", disable=not verbose):
             # Random direction vectors of length 1
             directions = rng.normal(size=(batch_size, source.shape[1]))
             directions /= np.linalg.norm(directions, axis=1, keepdims=True)
