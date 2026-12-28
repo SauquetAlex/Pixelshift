@@ -77,8 +77,8 @@ def match_pixels(args: argparse.Namespace) -> None:
 def motion(args: argparse.Namespace) -> None:
     """Save a GIF of the source pixels flying to their matched positions."""
     result = rearrange(
-        args.target,
-        args.source,
+        source_image=args.source,
+        target_image=args.target,
         size=args.size,
         lam=args.lam,
         parallel=True,
