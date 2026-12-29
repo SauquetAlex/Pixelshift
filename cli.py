@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from pixelshift.pipeline import animate, rearrange
+from pixelshift.pipeline import animate, color_shift, rearrange
 from pixelshift.prepare import load_image, to_points
 from pixelshift.render import save_gif
 from pixelshift.transport import sinkhorn_optimal_transport, sliced_optimal_transport
@@ -53,6 +53,12 @@ def transport(args: argparse.Namespace) -> None:
 
     img = moved[:, :3].reshape(args.size, args.size, 3)
     save(img, f"{Path(args.source).stem}_to_{Path(args.target).stem}.png")
+
+    if args.gif:
+        frames = color_shift(source, moved, args.size, args.frames, verbose=True)
+        path = f"outputs/{Path(args.source).stem}_to_{Path(args.target).stem}_color.gif"
+        save_gif(frames, path, boomerang=True)
+        print(f"Saved {path}")
 
 
 def match_pixels(args: argparse.Namespace) -> None:
@@ -122,6 +128,8 @@ def main() -> None:
     p.add_argument("--batch_size", type=int, default=4)
     p.add_argument("--interpolate", type=float, default=1.0)
     p.add_argument("--use_sinkhorn", action="store_true")
+    p.add_argument("--gif", action="store_true", help="also save the color shift")
+    p.add_argument("--frames", type=int, default=60)
     p.set_defaults(func=transport)
 
     p = sub.add_parser("match", help="rearrange source pixels to look like target")

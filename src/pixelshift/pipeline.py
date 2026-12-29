@@ -81,6 +81,7 @@ def animate(
         smooth (bool): Whether to ease the motion in and out.
         parallel (bool): Whether to use parallel processing.
         verbose (bool): Whether to print progress.
+        fluid (bool): Whether to use fluid motion.
 
     Returns:
         list[np.ndarray]: The [size * scale, size * scale, 3] uint8 frames.
@@ -100,4 +101,32 @@ def animate(
         for positions in tqdm(
             paths, total=n_frames, desc="Rendering", disable=not verbose
         )
+    ]
+
+
+def color_shift(
+    source: np.ndarray,
+    moved: np.ndarray,
+    size: int,
+    n_frames: int = 60,
+    smooth: bool = True,
+    verbose: bool = False,
+) -> list[np.ndarray]:
+    """Render the source colors shifting to their transported colors.
+
+    Args:
+        source (np.ndarray): [size^2, 3] original RGB colors.
+        moved (np.ndarray): [size^2, 3] RGB colors after transport.
+        size (int): The width and height of the image.
+        n_frames (int): The number of frames to render.
+        smooth (bool): Whether to ease the shift in and out.
+        verbose (bool): Whether to print progress.
+
+    Returns:
+        list[np.ndarray]: The [size, size, 3] uint8 frames.
+    """
+    paths = straight_paths(source, moved, n_frames, smooth)
+    return [
+        colors.reshape(size, size, 3).clip(0, 255).astype(np.uint8)
+        for colors in tqdm(paths, total=n_frames, desc="Rendering", disable=not verbose)
     ]
