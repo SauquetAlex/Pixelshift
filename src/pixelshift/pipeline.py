@@ -6,7 +6,7 @@ import numpy as np
 from tqdm import tqdm
 
 from pixelshift.match import match
-from pixelshift.motion import endpoints, straight_paths
+from pixelshift.motion import endpoints, fluid_paths, straight_paths
 from pixelshift.prepare import load_image, to_points
 from pixelshift.render import render_still, voronoi_frame
 from pixelshift.transport import sliced_optimal_transport
@@ -68,6 +68,7 @@ def animate(
     smooth: bool = True,
     parallel: bool = False,
     verbose: bool = False,
+    fluid: bool = False,
 ) -> list[np.ndarray]:
     """Render the source pixels flying to their matched positions.
 
@@ -85,7 +86,15 @@ def animate(
         list[np.ndarray]: The [size * scale, size * scale, 3] uint8 frames.
     """
     start, end = endpoints(taken_by, size)
-    paths = straight_paths(start, end, n_frames, smooth)
+    if fluid:
+        paths = fluid_paths(
+            start,
+            end,
+            n_frames,
+            substeps=4,
+        )
+    else:
+        paths = straight_paths(start, end, n_frames, smooth)
     return [
         voronoi_frame(positions, colors, size, scale, parallel)
         for positions in tqdm(

@@ -3,6 +3,11 @@
 from collections.abc import Iterator
 
 import numpy as np
+from scipy.spatial import cKDTree  # pyright: ignore[reportAttributeAccessIssue]
+
+REACTION_TIME = 0.05  # how long a pixel takes to change its velocity
+MIN_DIST = 1e-9  # avoids dividing by zero
+LEAD = 1.8  # above 1, pixels go faster early and slow down toward the end
 
 
 def endpoints(taken_by: np.ndarray, size: int) -> tuple[np.ndarray, np.ndarray]:
@@ -59,7 +64,7 @@ def straight_paths(
         smooth (bool, optional): Whether to use a smoothstep function. Defaults to True.
 
     Yields:
-        np.ndarray: A 2D array representing the path of a single pixel
+        np.ndarray: The positions of the pixels at each frame, shape (n, 2).
 
     Raises:
         ValueError: If n_frames is less than 2
@@ -73,4 +78,99 @@ def straight_paths(
         s = _smoothstep(t) if smooth else t
 
         pos = start + (end - start) * s
-        yield pos
+        yield pos.copy()
+
+
+def _push_force(pos: np.ndarray, radius: float, strength: float) -> np.ndarray:
+    """Compute the acceleration that pushes close pixels apart.
+
+    Args:
+        pos (np.ndarray): Current positions, shape (n, 2).
+        radius (float): Distance below which pixels push each other.
+        strength (float): Size of the push when two pixels touch.
+
+    Returns:
+        np.ndarray: The acceleration of each pixel, shape (n, 2).
+    """
+    acc = np.zeros_like(pos)
+    i, j = cKDTree(pos).query_pairs(radius, output_type="ndarray").T
+    diff = pos[i] - pos[j]
+    dist = np.linalg.norm(diff, axis=1, keepdims=True)
+    dist = np.maximum(dist, MIN_DIST)
+
+    size = strength * (1 - dist / radius)
+    direction = diff / dist
+    np.add.at(acc, i, size * direction)
+    np.add.at(acc, j, -size * direction)
+
+    return acc
+
+
+def _pull_force(
+    pos: np.ndarray, vel: np.ndarray, end: np.ndarray, time_left: float, dt: float
+) -> np.ndarray:
+    """Compute the acceleration that steers pixels to arrive at end on time.
+
+    Args:
+        pos (np.ndarray): Current positions, shape (n, 2).
+        vel (np.ndarray): Current velocities, shape (n, 2).
+        end (np.ndarray): Target positions, shape (n, 2).
+        time_left (float): Time until the pixels must arrive.
+        dt (float): Length of one physics step.
+
+    Returns:
+        np.ndarray: The acceleration of each pixel, shape (n, 2).
+    """
+    # The dt term makes the last step cover exactly the distance left.
+    wanted_vel = LEAD * (end - pos) / (time_left + (LEAD - 1) * dt)
+
+    # React faster near the end, but never within less than one step.
+    reaction = max(dt, min(REACTION_TIME, time_left / 3))
+    return (wanted_vel - vel) / reaction
+
+
+def fluid_paths(
+    start: np.ndarray,
+    end: np.ndarray,
+    n_frames: int,
+    substeps: int = 3,
+    radius: float = 2.0,
+    strength: float = 125.0,
+) -> Iterator[np.ndarray]:
+    """Move pixels from start to end while close pixels push each other apart.
+
+    Args:
+        start (np.ndarray): Starting positions, shape (n, 2).
+        end (np.ndarray): Target positions, shape (n, 2).
+        n_frames (int): The number of frames to generate.
+        substeps (int): Physics steps per frame.
+        radius (float): Distance below which pixels push each other.
+        strength (float): Size of the push when two pixels touch.
+
+    Yields:
+        np.ndarray: The positions of the pixels at each frame, shape (n, 2).
+
+    Raises:
+        ValueError: If n_frames is less than 2.
+    """
+    if n_frames < 2:
+        raise ValueError("n_frames must be at least 2")
+
+    pos = start.copy()
+    vel = np.zeros_like(pos)
+
+    total = substeps * (n_frames - 1)
+    dt = 1 / total
+
+    yield pos.copy()
+    for step in range(total):
+        time_left = (total - step) * dt
+
+        # Fade the push so that pixels can settle at the end.
+        vel += time_left * _push_force(pos, radius, strength) * dt
+        # Pull goes last so that the final step lands exactly on end.
+        vel += _pull_force(pos, vel, end, time_left, dt) * dt
+        pos += vel * dt
+
+        if (step + 1) % substeps == 0:
+            yield pos.copy()

@@ -93,6 +93,7 @@ def motion(args: argparse.Namespace) -> None:
         smooth=args.smooth,
         parallel=True,
         verbose=True,
+        fluid=args.fluid,
     )
 
     Path("outputs").mkdir(exist_ok=True)
@@ -143,6 +144,7 @@ def main() -> None:
     p.add_argument("--smooth", action="store_true")
     p.add_argument("--scale", type=int, default=3)
     p.add_argument("--boomerang", action="store_true")
+    p.add_argument("--fluid", action="store_true")
     p.set_defaults(func=motion)
 
     args = parser.parse_args()
