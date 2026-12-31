@@ -8,6 +8,8 @@ import numpy as np
 from scipy.spatial.distance import cdist
 from tqdm import tqdm
 
+SEED = 42
+
 
 def _move(
     moved: np.ndarray,
@@ -71,7 +73,7 @@ def sliced_optimal_transport(
     if source.shape != target.shape:
         raise ValueError("Source and target point clouds must have the same shape.")
 
-    rng = np.random.default_rng(42)
+    rng = np.random.default_rng(SEED)
 
     moved = source.copy()
 
