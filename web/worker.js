@@ -32,6 +32,7 @@ try {
   show("Making the GIF...");
   const start = performance.now();
   const result = web.run.callKwargs(toBytes(source), toBytes(target), {
+    mode: "rearrange",
     size: 48,
     n_frames: 30,
   });
