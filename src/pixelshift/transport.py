@@ -1,5 +1,6 @@
 """Sliced Optimal Transport."""
 
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from itertools import repeat
 
@@ -45,6 +46,7 @@ def sliced_optimal_transport(
     interpolate: float = 1.0,
     tol: float = 0.1,
     parallel: bool = False,
+    progress: Callable[[str, float], None] | None = None,
 ) -> np.ndarray:
     """Compute the sliced optimal transport between two point clouds.
 
@@ -57,6 +59,8 @@ def sliced_optimal_transport(
         interpolate (float): The interpolation factor.
         tol (float): The tolerance for convergence.
         parallel (bool): Whether to use parallel processing.
+        progress (Callable[[str, float], None] | None): Function to call with updates,
+                    as progress(stage, fraction), where fraction goes from 0 to 1.
 
     Returns:
         np.ndarray: The sliced optimal transport matrix.
@@ -72,7 +76,7 @@ def sliced_optimal_transport(
     moved = source.copy()
 
     with ThreadPoolExecutor() as pool:
-        for _ in tqdm(range(iter), desc="Transport", disable=not verbose):
+        for step in tqdm(range(iter), desc="Transport", disable=not verbose):
             # Random direction vectors of length 1
             directions = rng.normal(size=(batch_size, source.shape[1]))
             directions /= np.linalg.norm(directions, axis=1, keepdims=True)
@@ -89,6 +93,12 @@ def sliced_optimal_transport(
             delta = np.sqrt(np.mean(np.sum(moves_agg**2, axis=1)))
             if delta < tol:
                 break
+
+            if progress:
+                progress("Transport", (step + 1) / iter)
+
+    if progress:
+        progress("Transport", 1.0)
 
     return (1 - interpolate) * source + interpolate * moved
 

@@ -1,0 +1,75 @@
+"""Entry point for the website: image bytes in, GIF bytes out."""
+
+import io
+from collections.abc import Callable
+
+import numpy as np
+from PIL import Image
+from tqdm import tqdm
+
+from pixelshift.pipeline import animate, color_shift, rearrange, recolor
+from pixelshift.render import save_gif
+
+tqdm.monitor_interval = 0  # Removing background thread
+
+
+def _to_png(img: np.ndarray) -> bytes:
+    """Convert an RGB image to PNG bytes."""
+    buffer = io.BytesIO()
+    Image.fromarray(img.clip(0, 255).astype(np.uint8)).save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+def run(
+    source_bytes: bytes,
+    target_bytes: bytes,
+    mode: str = "rearrange",
+    size: int = 128,
+    n_frames: int = 60,
+    animated: bool = True,
+    progress: Callable[[str, float], None] | None = None,
+) -> bytes:
+    """Turn two images into a GIF, or into a single final image.
+
+    Args:
+        source_bytes (bytes): The source image file.
+        target_bytes (bytes): The target image file.
+        mode (str): "rearrange" to move the pixels, "recolor" to shift the colors.
+        size (int): The width and height to resize both images to.
+        n_frames (int): The number of frames in the GIF.
+        animated (bool): Whether to return a GIF rather than only the final image.
+        progress (Callable[[str, float], None] | None): A callback function to track
+            progress.
+
+    Returns:
+        bytes: The GIF file, or a PNG if animated is False.
+
+    Raises:
+        ValueError: If the mode is unknown.
+    """
+    if mode == "rearrange":
+        result = rearrange(source_bytes, target_bytes, size=size, progress=progress)
+        if not animated:
+            return _to_png(result["still"])
+        frames = animate(
+            result["taken_by"], result["colors"], size, n_frames, progress=progress
+        )
+    elif mode == "recolor":
+        result = recolor(source_bytes, target_bytes, size=size, progress=progress)
+        if not animated:
+            return _to_png(result["moved"].reshape(size, size, 3))
+        frames = color_shift(
+            result["source"], result["moved"], size, n_frames, progress=progress
+        )
+    else:
+        raise ValueError(f"unknown mode: {mode}")
+
+    if progress:
+        progress("Saving", 0.0)
+
+    buffer = io.BytesIO()
+    save_gif(frames, buffer, boomerang=True)
+
+    if progress:
+        progress("Saving", 1.0)
+    return buffer.getvalue()

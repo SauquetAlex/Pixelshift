@@ -1,6 +1,7 @@
 """Rendering images from the matching result."""
 
 from pathlib import Path
+from typing import BinaryIO
 
 import numpy as np
 from PIL import Image
@@ -58,7 +59,7 @@ def voronoi_frame(
 
 def save_gif(
     frames: list[np.ndarray],
-    path: str | Path,
+    output: str | Path | BinaryIO,
     duration: int = 30,
     hold: int = 15,
     boomerang: bool = False,
@@ -67,7 +68,7 @@ def save_gif(
 
     Args:
         frames (list[np.ndarray]): The uint8 RGB frames, in order.
-        path (str | Path): Where to save the GIF.
+        output (str | Path | BinaryIO): Where to save the GIF.
         duration (int): Milliseconds per frame. GIFs round this down to a multiple
             of 10.
         hold (int): Extra times to repeat the first and last frames, as a pause.
@@ -81,7 +82,7 @@ def save_gif(
         sequence += images[-2:0:-1]
 
     sequence[0].save(
-        path,
+        output,
         format="GIF",
         save_all=True,
         append_images=sequence[1:],

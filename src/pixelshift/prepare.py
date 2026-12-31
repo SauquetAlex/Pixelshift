@@ -1,19 +1,20 @@
 """Preparing images for the OT algorithms."""
 
+import io
 from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageOps
 
 
-def load_image(path: str | Path, size: int) -> np.ndarray:
+def load_image(source: str | Path | bytes, size: int) -> np.ndarray:
     """Load an image as an [N, N, 3] grid of RGB floats in [0, 255].
 
     The image is EXIF-rotated, converted to RGB, then center-cropped and
     resized to (size x size).
 
     Args:
-        path (str | Path): Path to the image file.
+        source (str | Path | bytes): Path to the image file or bytes.
         size (int): Desired size of the image (width, height).
 
     Returns:
@@ -25,7 +26,7 @@ def load_image(path: str | Path, size: int) -> np.ndarray:
     if size <= 0:
         raise ValueError("size must be a positive integer")
 
-    img = Image.open(path)
+    img = Image.open(io.BytesIO(source) if isinstance(source, bytes) else source)
     img = ImageOps.exif_transpose(img)
     img = img.convert("RGB")
     img = ImageOps.fit(img, (size, size))

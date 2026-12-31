@@ -1,5 +1,7 @@
 """Gets actual point matches from the OT solution."""
 
+from collections.abc import Callable
+
 import numpy as np
 from scipy.spatial import cKDTree  # pyright: ignore[reportAttributeAccessIssue]
 from tqdm import tqdm
@@ -45,6 +47,7 @@ def match(
     k: int = 16,
     verbose: bool = False,
     parallel: bool = False,
+    progress: Callable[[str, float], None] | None = None,
 ) -> np.ndarray:
     """Give every source point a match from the target according to the OT solution.
 
@@ -54,6 +57,8 @@ def match(
         k (int): The number of nearest neighbors to consider.
         verbose (bool): Whether to display a progress bar.
         parallel (bool): Whether to use parallel processing.
+        progress (Callable[[str, float], None] | None): Function to call with updates,
+            as progress(stage, fraction), where fraction goes from 0 to 1.
 
     Returns:
         np.ndarray: The matched points. Which source point is matched to the j'th target
@@ -92,6 +97,9 @@ def match(
             k=curr_k,
         )
         bar.update(before - len(unmatched))
+        if progress:
+            progress("Matching", 1 - len(unmatched) / len(desired))
+
     bar.close()
 
     return taken_by
