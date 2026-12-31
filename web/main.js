@@ -9,6 +9,12 @@ worker.onmessage = (event) => {
     statusEl.textContent = `Error: ${data.message}`;
     console.error(data.message);
   }
+  if (data.type === "gif") {
+    const blob = new Blob([data.gif], { type: "image/gif" });
+    document.getElementById("result").src = URL.createObjectURL(blob);
+    statusEl.textContent = `Done in ${data.seconds.toFixed(2)}s`;
+  }
+
 };
 
 
