@@ -463,15 +463,95 @@ input[type="range"] {
   font-size: 14px;
 }
 
-.progress-head {
+/* Progress: one row per phase. Waiting rows are dimmed, the running row has a
+   blinking square and fills its bar, finished rows turn green. */
+
+.stages {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stage-head {
   display: flex;
-  justify-content: space-between;
-  margin-bottom: 8px;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
   font-size: 14px;
 }
 
-#percent {
+.stage-mark {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  background: var(--nord3);
+}
+
+.stage-value,
+#elapsed {
+  margin-left: auto;
   font-variant-numeric: tabular-nums;
+}
+
+.stage[data-state="pending"] {
+  opacity: 0.45;
+}
+
+.stage[data-state="current"] .stage-label {
+  color: var(--nord6);
+  font-weight: 600;
+}
+
+.stage[data-state="current"] .stage-mark {
+  background: var(--nord8);
+  animation: blink 1s steps(2, jump-none) infinite;
+}
+
+.stage[data-state="done"] .stage-mark,
+.stage[data-state="done"] .fill {
+  background: var(--nord14);
+}
+
+.stage[data-state="failed"] .stage-mark,
+.stage[data-state="failed"] .fill {
+  background: var(--nord11);
+}
+
+/* A running phase with nothing reported yet: a segment slides to and fro. */
+.stage.waiting .fill {
+  width: 30%;
+  animation: slide 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes blink {
+  to {
+    opacity: 0.2;
+  }
+}
+
+@keyframes slide {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(233%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage-mark,
+  .stage.waiting .fill {
+    animation: none;
+  }
+}
+
+.progress-foot {
+  display: flex;
+  gap: 16px;
+  margin-top: 20px;
+  font-size: 14px;
 }
 
 .ready {
@@ -497,7 +577,8 @@ input[type="range"] {
 }
 
 .progress {
-  width: 60%;
+  width: 70%;
+  max-width: 360px;
 }
 
 #download {

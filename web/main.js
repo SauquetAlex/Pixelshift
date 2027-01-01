@@ -2,6 +2,8 @@ const form = document.getElementById("form");
 const generateButton = document.getElementById("generate");
 const statusEl = document.getElementById("status");
 const progressEl = document.getElementById("progress");
+const stagesEl = document.getElementById("stages");
+const elapsedEl = document.getElementById("elapsed");
 const engineStatusEl = document.getElementById("engine-status");
 const engineFillEl = document.getElementById("engine-fill");
 const emptyEl = document.getElementById("empty");
@@ -15,6 +17,24 @@ const LOADING = {
   runtime: { label: "Loading Python…", start: 0, end: 0.3 },
   packages: { label: "Loading libraries…", start: 0.3, end: 0.85 },
   pixelshift: { label: "Loading PixelShift…", start: 0.85, end: 1 },
+};
+
+// Label of each phase, in order. Python does not report "prepare": it ends
+// when the first transport update arrives.
+const STAGES = {
+  rearrange: {
+    prepare: "Loading images",
+    transport: "Sliced optimal transport",
+    match: "Nearest-neighbor matching",
+    frames: "Rendering Voronoi frames",
+    encode: "Encoding GIF",
+  },
+  recolor: {
+    prepare: "Loading images",
+    transport: "Sliced optimal transport",
+    frames: "Blending colors",
+    encode: "Encoding GIF",
+  },
 };
 
 const EXAMPLES = { source: "examples/flamingo.png", target: "examples/panther.png" };
@@ -66,7 +86,90 @@ for (const slider of form.querySelectorAll('input[type="range"]')) {
 const files = { source: null, target: null };
 let engineReady = false;
 let running = false;
-let lastRun = null; // the settings of the run in progress
+let lastRun = null; // the mode and settings of the run in progress
+let runStart = 0;
+let clock = null; // updates the elapsed time every second
+
+function showElapsed() {
+  elapsedEl.textContent = `${Math.floor((performance.now() - runStart) / 1000)} s`;
+}
+
+function stopClock() {
+  clearInterval(clock);
+  clock = null;
+}
+
+// The phases of the current run, one row each. Only one phase runs at a time:
+// the ones before it are done, the ones after it are waiting.
+let phases = []; // { key, row, fill, value, fraction, start }
+let current = 0;
+
+function buildPhases(mode, animated) {
+  // An image has no frames to draw or GIF to encode.
+  const keys = Object.keys(STAGES[mode]).filter(
+    (key) => animated || (key !== "frames" && key !== "encode"),
+  );
+  phases = keys.map((key) => {
+    const row = document.createElement("li");
+    row.className = "stage";
+    row.dataset.state = "pending";
+    row.innerHTML = `
+      <div class="stage-head">
+        <span class="stage-mark"></span>
+        <span class="stage-label"></span>
+        <span class="stage-value"></span>
+      </div>
+      <div class="bar"><div class="fill"></div></div>`;
+    row.querySelector(".stage-label").textContent = STAGES[mode][key];
+    return {
+      key,
+      row,
+      fill: row.querySelector(".fill"),
+      value: row.querySelector(".stage-value"),
+      fraction: 0,
+      start: 0,
+    };
+  });
+  stagesEl.replaceChildren(...phases.map((phase) => phase.row));
+  current = -1;
+  startPhase(0);
+}
+
+function setFraction(phase, fraction) {
+  phase.fraction = Math.max(phase.fraction, fraction); // never backwards
+  phase.row.classList.toggle("waiting", phase.fraction === 0);
+  phase.fill.style.width = phase.fraction === 0 ? "" : `${phase.fraction * 100}%`;
+  phase.value.textContent = phase.fraction === 0 ? "" : `${Math.floor(phase.fraction * 100)}%`;
+}
+
+function finishPhase(phase) {
+  phase.row.classList.remove("waiting");
+  phase.row.dataset.state = "done";
+  phase.fill.style.width = "100%";
+  phase.value.textContent = `${((performance.now() - phase.start) / 1000).toFixed(1)} s`;
+}
+
+// Finish every phase before index, then run the one at index (if any).
+function startPhase(index) {
+  for (let i = Math.max(current, 0); i < Math.min(index, phases.length); i++) {
+    finishPhase(phases[i]);
+  }
+  current = index;
+  if (index >= phases.length) return;
+  const phase = phases[index];
+  phase.row.dataset.state = "current";
+  phase.start = performance.now();
+  setFraction(phase, 0);
+}
+
+function onProgress(stage, fraction) {
+  const index = phases.findIndex((phase) => phase.key === stage);
+  if (index < current) return; // unknown or already finished
+  if (index > current) startPhase(index);
+  setFraction(phases[index], fraction);
+  // The next phase starts as soon as this one ends, even before it reports.
+  if (fraction >= 1) startPhase(index + 1);
+}
 
 function updateGenerate() {
   generateButton.disabled = !engineReady || running || !files.source || !files.target;
@@ -109,7 +212,7 @@ for (const [name, url] of Object.entries(EXAMPLES)) {
 }
 
 // Show only the settings that apply: data-mode marks settings for one mode,
-// data-output="gif" those for a GIF (Frames, Motion, Reverse).
+// data-output="gif" those for a GIF (Frames, Scale, Motion, Boomerang).
 function showSettings() {
   const mode = form.elements.mode.value;
   const gif = form.elements.output.value === "gif";
@@ -162,7 +265,10 @@ worker.onmessage = ({ data }) => {
     engineFillEl.parentElement.hidden = true;
     engineReady = true;
     updateGenerate();
+  } else if (data.type === "progress") {
+    onProgress(data.stage, data.fraction);
   } else if (data.type === "done") {
+    stopClock();
     URL.revokeObjectURL(gifEl.src);
     // web.run returns a GIF, or a PNG when only the final image was asked for.
     const type = lastRun.animated ? "image/gif" : "image/png";
@@ -183,7 +289,13 @@ worker.onmessage = ({ data }) => {
     engineStatusEl.textContent = `Engine failed: ${data.message}`;
     engineStatusEl.className = "error";
   } else if (data.type === "error") {
+    stopClock();
     progressEl.hidden = false;
+    // Mark the phase that was running when it failed.
+    if (phases[current]) {
+      phases[current].row.classList.remove("waiting");
+      phases[current].row.dataset.state = "failed";
+    }
     running = false;
     if (data.fatal) {
       // Python crashed and cannot run again until the page reloads.
@@ -211,8 +323,12 @@ form.addEventListener("submit", async (event) => {
   progressEl.hidden = false;
   const mode = form.elements.mode.value;
   const settings = readSettings();
-  lastRun = settings;
-  setStatus(settings.animated ? "Making the GIF…" : "Making the image…");
+  lastRun = { mode, ...settings };
+  setStatus("");
+  buildPhases(mode, settings.animated);
+  runStart = performance.now();
+  showElapsed();
+  clock = setInterval(showElapsed, 1000);
 
   // Read the files fresh each run: the buffers are handed over to the worker.
   const [source, target] = await Promise.all([

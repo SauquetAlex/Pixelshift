@@ -48,13 +48,36 @@ async function loadEngine() {
   return { pyodide, web };
 }
 
-// Turn two image files (ArrayBuffers) into GIF bytes.
+// The stage names Python reports, and the keys the page uses for them.
+const STAGES = { Transport: "transport", Matching: "match", Rendering: "frames", Saving: "encode" };
+const THROTTLE_MS = 50;
+
+// Build the progress(stage, fraction) callback for one run. It posts each
+// stage's own fraction, at most every 50 ms, but always when a stage starts
+// or ends so the page never misses a change of phase.
+function progressReporter() {
+  let lastPost = 0;
+  let lastStage = null;
+  return (name, fraction) => {
+    const stage = STAGES[name];
+    if (!stage) return;
+    const now = performance.now();
+    const changed = stage !== lastStage;
+    if (!changed && fraction < 1 && now - lastPost < THROTTLE_MS) return;
+    lastPost = now;
+    lastStage = stage;
+    postMessage({ type: "progress", stage, fraction });
+  };
+}
+
+// Turn two image files (ArrayBuffers) into GIF (or PNG) bytes.
 // kwargs are passed to web.run as keyword arguments.
 function makeGif({ pyodide, web }, source, target, kwargs) {
   const toBytes = pyodide.globals.get("bytes");
   const sourceBytes = toBytes(new Uint8Array(source));
   const targetBytes = toBytes(new Uint8Array(target));
-  const result = web.run.callKwargs(sourceBytes, targetBytes, kwargs);
+  const progress = progressReporter();
+  const result = web.run.callKwargs(sourceBytes, targetBytes, { ...kwargs, progress });
   sourceBytes.destroy();
   targetBytes.destroy();
   const gif = result.toJs();

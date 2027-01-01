@@ -107,7 +107,7 @@
         </fieldset>
 
         <div class="toggle-row" data-output="gif">
-          <label for="boomerang">Reverse</label>
+          <label for="boomerang">Boomerang</label>
           <input type="checkbox" class="switch" id="boomerang" name="boomerang" role="switch" checked />
         </div>
 
@@ -138,11 +138,12 @@
           <span id="empty">Press Generate</span>
           <!-- Shown in place of the GIF while it is being made. -->
           <div id="progress" class="progress" hidden>
-            <div class="progress-head">
+            <!-- One row per phase, filled in by main.js. -->
+            <ol id="stages" class="stages"></ol>
+            <div class="progress-foot">
               <span id="status" role="status"></span>
-              <span id="percent"></span>
+              <span id="elapsed"></span>
             </div>
-            <div class="bar"><div id="fill" class="fill"></div></div>
           </div>
         </div>
         <div id="result-foot" class="caption" hidden>
