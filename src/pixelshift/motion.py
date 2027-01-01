@@ -93,15 +93,21 @@ def _push_force(pos: np.ndarray, radius: float, strength: float) -> np.ndarray:
         np.ndarray: The acceleration of each pixel, shape (n, 2).
     """
     acc = np.zeros_like(pos)
-    i, j = cKDTree(pos).query_pairs(radius, output_type="ndarray").T
+    # The tree is used once, so a quicker build beats a tidier tree
+    tree = cKDTree(pos, balanced_tree=False, compact_nodes=False)
+    i, j = tree.query_pairs(radius, output_type="ndarray").T
     diff = pos[i] - pos[j]
     dist = np.linalg.norm(diff, axis=1, keepdims=True)
     dist = np.maximum(dist, MIN_DIST)
 
     size = strength * (1 - dist / radius)
     direction = diff / dist
-    np.add.at(acc, i, size * direction)
-    np.add.at(acc, j, -size * direction)
+    force = size * direction
+    # Add up the pushes on each pixel: i gets +force, j gets -force (x then y)
+    for axis in range(2):
+        acc[:, axis] = np.bincount(i, force[:, axis], len(pos)) - np.bincount(
+            j, force[:, axis], len(pos)
+        )
 
     return acc
 

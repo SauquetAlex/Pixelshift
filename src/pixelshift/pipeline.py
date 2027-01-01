@@ -104,7 +104,7 @@ def animate(
             start,
             end,
             n_frames,
-            substeps=4,
+            substeps=2,
         )
     else:
         paths = straight_paths(start, end, n_frames, smooth)
