@@ -19,12 +19,7 @@
   box-sizing: border-box;
 }
 
-/* A column as tall as the window at least, so the links below the page sit at
-   the bottom edge when the page is short. */
 body {
-  display: flex;
-  flex-direction: column;
-  min-height: 100vh;
   margin: 0;
   background: var(--nord0);
   color: var(--nord4);
@@ -57,9 +52,7 @@ body {
    before the 2fr column (= 2w) adds those 48px. */
 
 .header,
-.layout,
-.corner-links {
-  width: 100%;
+.layout {
   max-width: 1280px;
   margin: 0 auto;
   padding: 0 32px;
@@ -77,16 +70,18 @@ body {
 .layout {
   display: grid;
   grid-template-columns: 320px minmax(0, 1fr) 24px minmax(0, 2fr);
-  /* The empty last row takes any extra height of a long settings card,
-     so the images keep their spacing. */
-  grid-template-rows: auto auto 1fr;
+  /* The third row takes any extra height of a long settings card, so the
+     images keep their spacing. The links sit under the settings, level with
+     the bottom of the examples. */
+  grid-template-rows: auto auto 1fr auto;
   grid-template-areas:
     "controls source result result"
     "controls target result result"
-    "controls examples examples examples";
+    "controls examples examples examples"
+    "links examples examples examples";
   gap: 0 24px;
   align-items: start;
-  padding-bottom: 24px;
+  padding-bottom: 48px;
 }
 
 .controls {
@@ -669,19 +664,24 @@ input[type="range"] {
     grid-template-areas:
       "source target"
       "examples examples"
-      "controls result";
+      "controls result"
+      "links links";
     gap: 24px;
   }
 
   .target {
     margin-top: 0;
   }
+
+  /* The grid's row gap already spaces the links here. */
+  .corner-links {
+    margin-top: 0;
+  }
 }
 
 @media (max-width: 560px) {
   .header,
-  .layout,
-  .corner-links {
+  .layout {
     padding-left: 16px;
     padding-right: 16px;
   }
@@ -698,7 +698,8 @@ input[type="range"] {
       "source target"
       "examples examples"
       "controls controls"
-      "result result";
+      "result result"
+      "links links";
   }
 
   h1 {
@@ -716,21 +717,21 @@ input[type="range"] {
   white-space: nowrap;
 }
 
-/* Home and GitHub links at the bottom right of the page */
+/* Home and GitHub links: under the settings on wide screens, last on small ones */
 
 .corner-links {
+  grid-area: links;
+  align-self: end;
   display: flex;
-  justify-content: flex-end;
   gap: 8px;
-  margin-top: auto;
-  padding-bottom: 24px;
+  margin-top: 24px;
 }
 
 .corner-links a {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   border-radius: var(--radius);
   background: var(--nord1);
   color: var(--nord4);
@@ -743,6 +744,6 @@ input[type="range"] {
 }
 
 .corner-links svg {
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
 }
