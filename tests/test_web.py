@@ -37,3 +37,11 @@ def test_run_returns_png(mode):
 def test_run_unknown_mode():
     with pytest.raises(ValueError):
         run(SOURCE, TARGET, mode="nope")
+
+
+def test_run_boomerang_adds_frames():
+    forward = run(SOURCE, TARGET, size=16, n_frames=5, boomerang=False)
+    boomerang = run(SOURCE, TARGET, size=16, n_frames=5, boomerang=True)
+
+    with Image.open(io.BytesIO(forward)) as a, Image.open(io.BytesIO(boomerang)) as b:
+        assert b.n_frames > a.n_frames

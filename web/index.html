@@ -2,11 +2,140 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>Pixelshift</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PixelShift</title>
+    <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <p id="status">Loading Python...</p>
-    <img id="result" width="432" alt="" />
+    <header class="header">
+      <h1>PixelShift</h1>
+      <div class="engine" aria-label="Engine">
+        <span id="engine-status" role="status">Loading Python…</span>
+        <div class="engine-bar"><div id="engine-fill"></div></div>
+      </div>
+    </header>
+
+    <main class="layout">
+      <form id="form" class="card controls" aria-label="Settings">
+        <fieldset class="segmented">
+          <legend class="visually-hidden">Mode</legend>
+          <label><input type="radio" name="mode" value="rearrange" checked /><span>Rearrange</span></label>
+          <label><input type="radio" name="mode" value="recolor" /><span>Color shift</span></label>
+        </fieldset>
+
+        <div class="field">
+          <div class="field-head">
+            <label for="size">Size</label>
+            <input type="number" class="number" id="size-value" min="32" max="1024" step="1" value="256" aria-label="Size in pixels" />
+          </div>
+          <!-- The slider moves in powers of 2: its value is log2 of the size. -->
+          <input type="range" id="size" min="5" max="10" step="1" value="8" list="size-ticks" data-log2 aria-valuetext="256" />
+          <datalist id="size-ticks">
+            <option value="5" label="32"></option>
+            <option value="6" label="64"></option>
+            <option value="7" label="128"></option>
+            <option value="8" label="256"></option>
+            <option value="9" label="512"></option>
+            <option value="10" label="1024"></option>
+          </datalist>
+        </div>
+
+        <div class="field" data-mode="rearrange">
+          <div class="field-head">
+            <label for="lam">Proximity weight</label>
+            <input type="number" class="number" id="lam-value" min="0" max="10" step="0.1" value="0.5" aria-label="Proximity weight" />
+          </div>
+          <input type="range" id="lam" min="0" max="10" step="0.1" value="0.5" list="lam-ticks" />
+          <datalist id="lam-ticks">
+            <option value="0"></option>
+            <option value="5"></option>
+            <option value="10"></option>
+          </datalist>
+        </div>
+
+        <div class="field" data-mode="recolor" hidden>
+          <div class="field-head">
+            <label for="interpolate">Color mix</label>
+            <input type="number" class="number" id="interpolate-value" min="0.2" max="1" step="0.05" value="1" aria-label="Color mix" />
+          </div>
+          <input type="range" id="interpolate" min="0.2" max="1" step="0.05" value="1" list="mix-ticks" />
+          <datalist id="mix-ticks">
+            <option value="0.2" label="Original"></option>
+            <option value="1" label="New"></option>
+          </datalist>
+        </div>
+
+        <fieldset class="segmented">
+          <legend class="visually-hidden">Output</legend>
+          <label><input type="radio" name="output" value="gif" checked /><span>GIF</span></label>
+          <label><input type="radio" name="output" value="image" /><span>Image</span></label>
+        </fieldset>
+
+        <div class="field" data-output="gif">
+          <div class="field-head">
+            <label for="n_frames">Frames</label>
+            <input type="number" class="number" id="n_frames-value" min="24" max="120" step="1" value="60" aria-label="Number of frames" />
+          </div>
+          <input type="range" id="n_frames" min="24" max="120" step="6" value="60" list="frame-ticks" />
+          <datalist id="frame-ticks">
+            <option value="30"></option>
+            <option value="60"></option>
+            <option value="90"></option>
+            <option value="120"></option>
+          </datalist>
+        </div>
+
+        <fieldset class="segmented" data-mode="rearrange" data-output="gif">
+          <legend>Motion</legend>
+          <label><input type="radio" name="motion" value="fluid" checked /><span>Fluid</span></label>
+          <label><input type="radio" name="motion" value="straight" /><span>Straight</span></label>
+        </fieldset>
+
+        <div class="toggle-row" data-output="gif">
+          <label for="boomerang">Reverse</label>
+          <input type="checkbox" class="switch" id="boomerang" name="boomerang" role="switch" checked />
+        </div>
+
+        <button type="submit" id="generate" class="button" disabled>Generate</button>
+      </form>
+
+      <!-- The pickers sit outside the form element but belong to it (form="form"). -->
+      <label class="picker source">
+        <input type="file" name="source" accept="image/*" form="form" />
+        <span class="thumb"><img alt="" /></span>
+        <span class="caption">
+          <span class="caption-label" data-rearrange="Source" data-recolor="Image">Source</span>
+          <span class="picker-file">Choose image</span>
+        </span>
+      </label>
+      <label class="picker target">
+        <input type="file" name="target" accept="image/*" form="form" />
+        <span class="thumb"><img alt="" /></span>
+        <span class="caption">
+          <span class="caption-label" data-rearrange="Target" data-recolor="Palette">Target</span>
+          <span class="picker-file">Choose image</span>
+        </span>
+      </label>
+
+      <section class="result" aria-label="Result">
+        <div class="frame">
+          <img id="gif" alt="Animation of the pixels moving" hidden />
+          <span id="empty">Press Generate</span>
+          <!-- Shown in place of the GIF while it is being made. -->
+          <div id="progress" class="progress" hidden>
+            <div class="progress-head">
+              <span id="status" role="status"></span>
+              <span id="percent"></span>
+            </div>
+            <div class="bar"><div id="fill" class="fill"></div></div>
+          </div>
+        </div>
+        <div id="result-foot" class="caption" hidden>
+          <span id="time"></span>
+          <a id="download" download="pixelshift.gif">Download GIF</a>
+        </div>
+      </section>
+    </main>
     <script type="module" src="main.js"></script>
   </body>
 </html>

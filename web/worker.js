@@ -47,18 +47,29 @@ function makeGif({ pyodide, web }, source, target, kwargs) {
   return gif;
 }
 
-try {
-  const engine = await loadEngine();
-  postMessage({ type: "ready" });
+const enginePromise = loadEngine();
+enginePromise.then(
+  () => postMessage({ type: "ready" }),
+  (error) => {
+    console.error(error);
+    postMessage({ type: "error", message: shortMessage(error) });
+  },
+);
 
-  // Hard-coded example run, until the page has inputs.
-  const source = await fetchBytes("examples/flamingo.png");
-  const target = await fetchBytes("examples/panther.png");
-  const start = performance.now();
-  const gif = makeGif(engine, source, target, { mode: "rearrange", size: 48, n_frames: 30 });
-  const seconds = (performance.now() - start) / 1000;
-  postMessage({ type: "done", gif: gif.buffer, seconds }, [gif.buffer]);
-} catch (error) {
-  console.error(error);
-  postMessage({ type: "error", message: shortMessage(error) });
-}
+// Set right away so that no message is lost while the engine loads.
+self.onmessage = async ({ data }) => {
+  if (data.type !== "run") return;
+  try {
+    const engine = await enginePromise;
+    // Hard-coded example run, until the page sends the chosen images.
+    const source = await fetchBytes("examples/flamingo.png");
+    const target = await fetchBytes("examples/panther.png");
+    const start = performance.now();
+    const gif = makeGif(engine, source, target, { mode: "rearrange", size: 48, n_frames: 30 });
+    const seconds = (performance.now() - start) / 1000;
+    postMessage({ type: "done", gif: gif.buffer, seconds }, [gif.buffer]);
+  } catch (error) {
+    console.error(error);
+    postMessage({ type: "error", message: shortMessage(error) });
+  }
+};

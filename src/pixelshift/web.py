@@ -29,6 +29,7 @@ def run(
     lam: float = 0.5,
     fluid: bool = True,
     interpolate: float = 1.0,
+    boomerang: bool = True,
     animated: bool = True,
     progress: Callable[[str, float], None] | None = None,
 ) -> bytes:
@@ -45,6 +46,7 @@ def run(
             only).
         interpolate (float): How far to shift the colors, from 0 (old colors) to 1
             (new colors) (recolor only).
+        boomerang (bool): Whether the GIF plays forwards, then back.
         animated (bool): Whether to return a GIF rather than only the final image.
         progress (Callable[[str, float], None] | None): A callback function to track
             progress.
@@ -89,7 +91,7 @@ def run(
         progress("Saving", 0.0)
 
     buffer = io.BytesIO()
-    save_gif(frames, buffer, boomerang=True)
+    save_gif(frames, buffer, boomerang=boomerang)
 
     if progress:
         progress("Saving", 1.0)

@@ -1,0 +1,567 @@
+:root {
+  --nord0: #2e3440;
+  --nord1: #3b4252;
+  --nord2: #434c5e;
+  --nord3: #4c566a;
+  --nord4: #d8dee9;
+  --nord6: #eceff4;
+  --nord8: #88c0d0;
+  --nord9: #81a1c1;
+  --nord11: #bf616a;
+  --nord13: #ebcb8b;
+  --nord14: #a3be8c;
+
+  --radius: 8px;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--nord0);
+  color: var(--nord4);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* Hidden on screen, still read by screen readers. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+:focus-visible {
+  outline: 2px solid var(--nord8);
+  outline-offset: 2px;
+}
+
+/* Page: header on top, then settings | source + target | result.
+   The result is square and exactly as tall as the two images beside it:
+   each image block is a tile (w) plus a 32px caption, with 16px between them,
+   so the result tile must be 2w + 48 wide. The 24px column plus the 24px gap
+   before the 2fr column (= 2w) adds those 48px. */
+
+.header,
+.layout {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 32px;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  padding-top: 32px;
+  padding-bottom: 32px;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr) 24px minmax(0, 2fr);
+  /* The empty last row takes any extra height of a long settings card,
+     so the images keep their spacing. */
+  grid-template-rows: auto auto 1fr;
+  grid-template-areas:
+    "controls source result result"
+    "controls target result result"
+    "controls . . .";
+  gap: 0 24px;
+  align-items: start;
+  padding-bottom: 48px;
+}
+
+.controls {
+  grid-area: controls;
+}
+
+.source {
+  grid-area: source;
+}
+
+/* Space between source and target. A row gap would also add space under
+   the empty last row. */
+.target {
+  grid-area: target;
+  margin-top: 16px;
+}
+
+.result {
+  grid-area: result;
+}
+
+/* Header */
+
+h1 {
+  margin: 0;
+  color: var(--nord6);
+  font-size: 40px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+/* Engine loading: a small line in the top corner, not part of the main UI */
+
+.engine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.engine-bar {
+  width: 96px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--nord2);
+  overflow: hidden;
+}
+
+#engine-fill {
+  width: 0;
+  height: 100%;
+  background: var(--nord8);
+  transition: width 0.15s linear;
+}
+
+/* Settings panel */
+
+.card {
+  background: var(--nord1);
+  border-radius: var(--radius);
+  padding: 24px;
+}
+
+/* Stretches to the bottom of the image column when its content is shorter;
+   Generate sits at the bottom. */
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-self: stretch;
+}
+
+#generate {
+  margin-top: auto;
+}
+
+/* With fewer settings (image output) the panel fits its content instead. */
+.controls.short {
+  align-self: start;
+}
+
+.controls.short #generate {
+  margin-top: 8px;
+}
+
+legend,
+.field-head label,
+.caption-label {
+  color: var(--nord6);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+legend {
+  padding: 0;
+  margin-bottom: 8px;
+}
+
+/* Segmented controls: radio buttons shown as joined buttons */
+
+.segmented {
+  display: flex;
+}
+
+.segmented label {
+  flex: 1;
+}
+
+.segmented input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.segmented span {
+  display: block;
+  padding: 8px 16px;
+  background: var(--nord2);
+  text-align: center;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.segmented label:first-of-type span {
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+
+.segmented label:last-of-type span {
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+.segmented span:hover {
+  color: var(--nord6);
+  background: var(--nord3);
+}
+
+.segmented input:checked + span {
+  background: var(--nord8);
+  color: var(--nord0);
+  font-weight: 600;
+}
+
+.segmented input:focus-visible + span {
+  outline: 2px solid var(--nord8);
+  outline-offset: 2px;
+}
+
+/* Sliders: label and number box on one line, slider with ticks below */
+
+.field-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.number {
+  width: 72px;
+  padding: 4px 8px;
+  border: 1px solid var(--nord3);
+  border-radius: 4px;
+  background: var(--nord0);
+  color: var(--nord6);
+  font: inherit;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.number:hover {
+  border-color: var(--nord9);
+}
+
+input[type="range"] {
+  display: block;
+  width: 100%;
+  margin: 0;
+  accent-color: var(--nord8);
+}
+
+/* Tick labels, placed by main.js under each datalist value */
+.ticks {
+  position: relative;
+  height: 16px;
+  margin-top: 4px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ticks span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.ticks span.start {
+  transform: none;
+}
+
+.ticks span.end {
+  transform: translateX(-100%);
+}
+
+.hint {
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+
+/* Switch: a checkbox drawn as a sliding toggle */
+
+.toggle-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.toggle-row label {
+  color: var(--nord6);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.switch {
+  appearance: none;
+  position: relative;
+  width: 36px;
+  height: 20px;
+  margin: 0;
+  border-radius: 10px;
+  background: var(--nord3);
+  cursor: pointer;
+}
+
+.switch::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--nord4);
+  transition: transform 0.15s ease;
+}
+
+.switch:checked {
+  background: var(--nord8);
+}
+
+.switch:checked::before {
+  background: var(--nord0);
+  transform: translateX(16px);
+}
+
+/* Buttons */
+
+.button {
+  display: inline-block;
+  padding: 8px 24px;
+  border: 1px solid var(--nord8);
+  border-radius: var(--radius);
+  background: var(--nord8);
+  color: var(--nord0);
+  font: inherit;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button:hover {
+  background: var(--nord9);
+  border-color: var(--nord9);
+}
+
+.button:disabled {
+  background: var(--nord2);
+  border-color: var(--nord2);
+  color: var(--nord4);
+  cursor: default;
+}
+
+.button.secondary {
+  background: transparent;
+  color: var(--nord8);
+}
+
+.button.secondary:hover {
+  border-color: var(--nord9);
+  color: var(--nord9);
+}
+
+/* Image pickers: the image itself is the button */
+
+.picker {
+  display: block;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.picker input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.thumb {
+  display: block;
+  aspect-ratio: 1;
+  border-radius: var(--radius);
+  background: var(--nord1);
+  overflow: hidden;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+
+.picker:hover .thumb {
+  outline-color: var(--nord3);
+}
+
+.picker:has(input:focus-visible) .thumb {
+  outline-color: var(--nord8);
+}
+
+/* Cropped like the algorithm crops: a centered square */
+.thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.thumb img:not([src]) {
+  visibility: hidden;
+}
+
+/* One line under each image: label on the left, details on the right. 32px tall. */
+.caption {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  height: 32px;
+  padding-top: 8px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.picker-file {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Result: a square frame, then progress or the download line */
+
+.result {
+  min-width: 0;
+}
+
+.frame {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: var(--radius);
+  background: var(--nord1);
+  overflow: hidden;
+}
+
+#gif {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+#empty {
+  font-size: 14px;
+}
+
+.progress-head {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 14px;
+}
+
+#percent {
+  font-variant-numeric: tabular-nums;
+}
+
+.ready {
+  color: var(--nord14);
+}
+
+.error {
+  color: var(--nord11);
+}
+
+.bar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--nord2);
+  overflow: hidden;
+}
+
+.fill {
+  width: 0;
+  height: 100%;
+  background: var(--nord8);
+  transition: width 0.15s linear;
+}
+
+.progress {
+  width: 60%;
+}
+
+#download {
+  color: var(--nord8);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+#download:hover {
+  color: var(--nord9);
+  text-decoration: underline;
+}
+
+/* Tablets: images side by side on top, then settings beside the result */
+
+@media (max-width: 960px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto;
+    grid-template-areas:
+      "source target"
+      "controls result";
+    gap: 24px;
+  }
+
+  .target {
+    margin-top: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .header,
+  .layout {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .header {
+    padding-top: 24px;
+    padding-bottom: 24px;
+  }
+
+  /* Phones: images, then settings, then result */
+  .layout {
+    gap: 16px;
+    grid-template-areas:
+      "source target"
+      "controls controls"
+      "result result";
+  }
+
+  h1 {
+    font-size: 32px;
+  }
+
+  .card {
+    padding: 16px;
+  }
+
+}
