@@ -76,7 +76,7 @@ body {
   grid-template-areas:
     "controls source result result"
     "controls target result result"
-    "controls . . .";
+    "controls examples examples examples";
   gap: 0 24px;
   align-items: start;
   padding-bottom: 48px;
@@ -437,6 +437,61 @@ input[type="range"] {
   text-overflow: ellipsis;
 }
 
+/* Examples: a row of sample images to drag onto the Source or Target tile. */
+
+.examples {
+  grid-area: examples;
+  min-width: 0;
+  padding-top: 24px;
+}
+
+.examples-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.examples-title {
+  color: var(--nord6);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.examples-hint {
+  color: var(--nord4);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.example-list {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.example {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 6px;
+  background: var(--nord1);
+  object-fit: cover;
+  cursor: grab;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+
+.example:hover {
+  outline-color: var(--nord3);
+}
+
+/* An image tile while something is dragged over it. */
+.picker.drop .thumb {
+  outline-color: var(--nord8);
+}
+
 /* Result: a square frame, then progress or the download line */
 
 .result {
@@ -600,6 +655,7 @@ input[type="range"] {
     grid-template-rows: auto;
     grid-template-areas:
       "source target"
+      "examples examples"
       "controls result";
     gap: 24px;
   }
@@ -626,6 +682,7 @@ input[type="range"] {
     gap: 16px;
     grid-template-areas:
       "source target"
+      "examples examples"
       "controls controls"
       "result result";
   }

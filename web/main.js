@@ -37,7 +37,8 @@ const STAGES = {
   },
 };
 
-const EXAMPLES = { source: "examples/flamingo.png", target: "examples/panther.png" };
+// The examples shown when the page opens.
+const START = { source: "examples/flamingo.png", target: "examples/panther.png" };
 
 function setStatus(text, className = "") {
   statusEl.textContent = text;
@@ -175,6 +176,11 @@ function updateGenerate() {
   generateButton.disabled = !engineReady || running || !files.source || !files.target;
 }
 
+async function useExample(name, url) {
+  const blob = await fetch(url).then((response) => response.blob());
+  setFile(name, new File([blob], url.split("/").pop(), { type: blob.type }));
+}
+
 function setFile(name, file) {
   const picker = form.elements[name].closest(".picker");
   const img = picker.querySelector("img");
@@ -205,10 +211,35 @@ for (const name of ["source", "target"]) {
   });
 }
 
-for (const [name, url] of Object.entries(EXAMPLES)) {
-  fetch(url)
-    .then((response) => response.blob())
-    .then((blob) => setFile(name, new File([blob], url.split("/").pop(), { type: blob.type })));
+for (const [name, url] of Object.entries(START)) useExample(name, url);
+
+// Drag and drop: an example, or an image file from the computer, dropped on a
+// tile replaces that image.
+const EXAMPLE_TYPE = "application/x-pixelshift-example";
+for (const example of document.querySelectorAll(".example")) {
+  example.addEventListener("dragstart", (event) => {
+    event.dataTransfer.setData(EXAMPLE_TYPE, example.dataset.src);
+    event.dataTransfer.effectAllowed = "copy";
+  });
+}
+for (const name of ["source", "target"]) {
+  const picker = form.elements[name].closest(".picker");
+  const accepts = (event) =>
+    event.dataTransfer.types.includes(EXAMPLE_TYPE) || event.dataTransfer.types.includes("Files");
+  picker.addEventListener("dragover", (event) => {
+    if (!accepts(event)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+    picker.classList.add("drop");
+  });
+  picker.addEventListener("dragleave", () => picker.classList.remove("drop"));
+  picker.addEventListener("drop", (event) => {
+    event.preventDefault();
+    picker.classList.remove("drop");
+    const example = event.dataTransfer.getData(EXAMPLE_TYPE);
+    if (example) useExample(name, example);
+    else if (event.dataTransfer.files[0]) setFile(name, event.dataTransfer.files[0]);
+  });
 }
 
 // Show only the settings that apply: data-mode marks settings for one mode,
@@ -222,7 +253,7 @@ function showSettings() {
     el.hidden = Boolean(wrongMode || wrongOutput);
   }
   // The image labels change with the mode, e.g. Target becomes Palette.
-  for (const label of document.querySelectorAll(".caption-label[data-rearrange]")) {
+  for (const label of document.querySelectorAll("[data-rearrange]")) {
     label.textContent = label.dataset[mode];
   }
 }

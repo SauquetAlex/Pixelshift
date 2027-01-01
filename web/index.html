@@ -43,13 +43,15 @@
         <div class="field" data-mode="rearrange">
           <div class="field-head">
             <label for="lam">Proximity weight</label>
-            <input type="number" class="number" id="lam-value" min="0" max="10" step="0.1" value="0.5" aria-label="Proximity weight" />
+            <input type="number" class="number" id="lam-value" min="0" max="32" step="0.1" value="4" aria-label="Proximity weight" />
           </div>
-          <input type="range" id="lam" min="0" max="10" step="0.1" value="0.5" list="lam-ticks" />
+          <input type="range" id="lam" min="0" max="32" step="0.5" value="4" list="lam-ticks" />
           <datalist id="lam-ticks">
             <option value="0"></option>
-            <option value="5"></option>
-            <option value="10"></option>
+            <option value="8"></option>
+            <option value="16"></option>
+            <option value="24"></option>
+            <option value="32"></option>
           </datalist>
         </div>
 
@@ -131,6 +133,22 @@
           <span class="picker-file">Choose image</span>
         </span>
       </label>
+
+      <section class="examples" aria-label="Examples">
+        <div class="examples-head">
+          <span class="examples-title">Examples</span>
+          <span class="examples-hint">drag to use</span>
+        </div>
+        <div class="example-list">
+          <img class="example" src="examples/thumbs/city.jpg" data-src="examples/city.png" alt="City" draggable="true" />
+          <img class="example" src="examples/thumbs/flamingo.jpg" data-src="examples/flamingo.png" alt="Flamingo" draggable="true" />
+          <img class="example" src="examples/thumbs/heron.jpg" data-src="examples/heron.png" alt="Heron" draggable="true" />
+          <img class="example" src="examples/thumbs/lion.jpg" data-src="examples/lion.png" alt="Lion" draggable="true" />
+          <img class="example" src="examples/thumbs/ocean.jpg" data-src="examples/ocean.png" alt="Ocean" draggable="true" />
+          <img class="example" src="examples/thumbs/panther.jpg" data-src="examples/panther.png" alt="Panther" draggable="true" />
+          <img class="example" src="examples/thumbs/space.jpg" data-src="examples/space.png" alt="Space" draggable="true" />
+        </div>
+      </section>
 
       <section class="result" aria-label="Result">
         <div class="frame">
