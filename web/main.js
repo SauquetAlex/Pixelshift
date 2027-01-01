@@ -277,7 +277,6 @@ function readSettings() {
   return {
     size: Math.round(readNumber("size")),
     lam: readNumber("lam"),
-    interpolate: readNumber("interpolate"),
     animated: form.elements.output.value === "gif",
     n_frames: Math.round(readNumber("n_frames")),
     fluid: form.elements.motion.value === "fluid",
