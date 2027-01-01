@@ -19,7 +19,12 @@
   box-sizing: border-box;
 }
 
+/* A column as tall as the window at least, so the links below the page sit at
+   the bottom edge when the page is short. */
 body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
   margin: 0;
   background: var(--nord0);
   color: var(--nord4);
@@ -52,7 +57,9 @@ body {
    before the 2fr column (= 2w) adds those 48px. */
 
 .header,
-.layout {
+.layout,
+.corner-links {
+  width: 100%;
   max-width: 1280px;
   margin: 0 auto;
   padding: 0 32px;
@@ -79,7 +86,7 @@ body {
     "controls examples examples examples";
   gap: 0 24px;
   align-items: start;
-  padding-bottom: 48px;
+  padding-bottom: 24px;
 }
 
 .controls {
@@ -673,7 +680,8 @@ input[type="range"] {
 
 @media (max-width: 560px) {
   .header,
-  .layout {
+  .layout,
+  .corner-links {
     padding-left: 16px;
     padding-right: 16px;
   }
@@ -706,4 +714,35 @@ input[type="range"] {
 #elapsed {
   flex: none;
   white-space: nowrap;
+}
+
+/* Home and GitHub links at the bottom right of the page */
+
+.corner-links {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: auto;
+  padding-bottom: 24px;
+}
+
+.corner-links a {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius);
+  background: var(--nord1);
+  color: var(--nord4);
+}
+
+.corner-links a:hover,
+.corner-links a:focus-visible {
+  background: var(--nord2);
+  color: var(--nord8);
+}
+
+.corner-links svg {
+  width: 18px;
+  height: 18px;
 }
