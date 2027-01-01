@@ -39,4 +39,15 @@ uv run python cli.py motion imgs/flamingo.png imgs/panther.png --smooth --boomer
 
 Results are saved in `outputs/`.
 
+## Website
+
+`web/` runs Pixelshift in the browser with [Pyodide](https://pyodide.org). No server needed.
+
+```bash
+uv run python scripts/build_web.py            # after changing src/
+uv run python -m http.server 8000 --directory web
+```
+
+The build script copies the wheel into `web/` and writes `web/version.js`. Then open <http://localhost:8000>.
+
 Sample images from [Unsplash](https://unsplash.com).

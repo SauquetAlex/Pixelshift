@@ -1,6 +1,7 @@
 import { loadPyodide } from "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.mjs";
 
-const WHEEL = "pixelshift-0.1.0-py3-none-any.whl";
+import { BUILD, WHEEL } from "./version.js";
+
 const PACKAGES = ["numpy", "scipy", "pillow", "micropip"];
 
 const loading = (stage, fraction) => postMessage({ type: "loading", stage, fraction });
@@ -51,7 +52,8 @@ async function loadEngine() {
 
   loading("pixelshift", 0);
   const micropip = pyodide.pyimport("micropip");
-  await micropip.install(new URL(WHEEL, import.meta.url).href);
+  // The build hash in the URL makes browsers fetch each new wheel, not a cached one.
+  await micropip.install(new URL(`${WHEEL}?v=${BUILD}`, import.meta.url).href);
   const web = pyodide.pyimport("pixelshift.web");
   loading("pixelshift", 1);
 
