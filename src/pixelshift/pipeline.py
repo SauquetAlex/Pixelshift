@@ -4,12 +4,13 @@ from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
+from PIL import Image
 from tqdm import tqdm
 
 from pixelshift.match import match
 from pixelshift.motion import endpoints, fluid_paths, straight_paths
 from pixelshift.prepare import load_image, to_points
-from pixelshift.render import render_still, voronoi_frame
+from pixelshift.render import make_palette, render_still, voronoi_frame
 from pixelshift.transport import sliced_optimal_transport
 
 
@@ -77,7 +78,7 @@ def animate(
     verbose: bool = False,
     fluid: bool = False,
     progress: Callable[[str, float], None] | None = None,
-) -> list[np.ndarray]:
+) -> list[Image.Image]:
     """Render the source pixels flying to their matched positions.
 
     Args:
@@ -94,7 +95,8 @@ def animate(
             as progress(stage, fraction), where fraction goes from 0 to 1.
 
     Returns:
-        list[np.ndarray]: The [size * scale, size * scale, 3] uint8 frames.
+        list[Image.Image]: The [size * scale, size * scale] palette ("P") frames,
+        all sharing one palette.
     """
     start, end = endpoints(taken_by, size)
     if fluid:
@@ -107,10 +109,15 @@ def animate(
     else:
         paths = straight_paths(start, end, n_frames, smooth)
 
+    # Pixels only move, so every frame shares one palette
+    palette_index, palette = make_palette(colors)
+
     frames = []
     bar = tqdm(paths, total=n_frames, desc="Rendering", disable=not verbose)
     for i, positions in enumerate(bar):
-        frames.append(voronoi_frame(positions, colors, size, scale, parallel))
+        frames.append(
+            voronoi_frame(positions, palette_index, palette, size, scale, parallel)
+        )
         if progress:
             progress("Rendering", (i + 1) / n_frames)
     return frames
