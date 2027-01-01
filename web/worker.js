@@ -1,47 +1,64 @@
 import { loadPyodide } from "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.mjs";
 
-const show = (message) => postMessage({ type: "status", message });
+const WHEEL = "pixelshift-0.1.0-py3-none-any.whl";
+const PACKAGES = ["numpy", "scipy", "pillow", "micropip"];
 
-try {
-  show("Loading Python...");
+const loading = (stage, fraction) => postMessage({ type: "loading", stage, fraction });
+
+// Keep the last line of a Python traceback, which says what went wrong.
+function shortMessage(error) {
+  const lines = String(error.message || error).trim().split("\n");
+  return lines[lines.length - 1];
+}
+
+async function fetchBytes(url) {
+  const response = await fetch(new URL(url, import.meta.url));
+  if (!response.ok) throw new Error(`Could not load ${url}`);
+  return new Uint8Array(await response.arrayBuffer());
+}
+
+async function loadEngine() {
+  loading("runtime", 0);
   const pyodide = await loadPyodide();
+  loading("runtime", 1);
 
-  const packages = { numpy: "NumPy", scipy: "SciPy", pillow: "Pillow", micropip: "micropip" };
-  for (const [name, label] of Object.entries(packages)) {
-    show(`Loading ${label}...`);
+  for (const [i, name] of PACKAGES.entries()) {
+    loading("packages", i / PACKAGES.length);
     await pyodide.loadPackage(name);
   }
+  loading("packages", 1);
 
-  show("Loading Pixelshift...");
-  const fetchBytes = async (url) => {
-    const response = await fetch(url);
-    if (!response.ok) throw new Error(`Could not load ${url}`);
-    return new Uint8Array(await response.arrayBuffer());
-  };
-
+  loading("pixelshift", 0);
   const micropip = pyodide.pyimport("micropip");
-  const wheel = new URL("pixelshift-0.1.0-py3-none-any.whl", import.meta.url);
-  await micropip.install(wheel.href);
+  await micropip.install(new URL(WHEEL, import.meta.url).href);
   const web = pyodide.pyimport("pixelshift.web");
-  postMessage({ type: "ready" });
+  loading("pixelshift", 1);
 
-  const source = await fetchBytes("lion.png");
-  const target = await fetchBytes("space.png");
+  return { pyodide, web };
+}
+
+// Turn two images into GIF bytes. kwargs are passed to web.run as keyword arguments.
+function makeGif({ pyodide, web }, source, target, kwargs) {
   const toBytes = pyodide.globals.get("bytes");
-
-  show("Making the GIF...");
-  const start = performance.now();
-  const result = web.run.callKwargs(toBytes(source), toBytes(target), {
-    mode: "rearrange",
-    size: 48,
-    n_frames: 30,
-  });
+  const result = web.run.callKwargs(toBytes(source), toBytes(target), kwargs);
   const gif = result.toJs();
   result.destroy();
+  toBytes.destroy();
+  return gif;
+}
+
+try {
+  const engine = await loadEngine();
+  postMessage({ type: "ready" });
+
+  // Hard-coded example run, until the page has inputs.
+  const source = await fetchBytes("examples/flamingo.png");
+  const target = await fetchBytes("examples/panther.png");
+  const start = performance.now();
+  const gif = makeGif(engine, source, target, { mode: "rearrange", size: 48, n_frames: 30 });
   const seconds = (performance.now() - start) / 1000;
-
-  postMessage({ type: "gif", gif, seconds });
-
+  postMessage({ type: "done", gif: gif.buffer, seconds }, [gif.buffer]);
 } catch (error) {
-  postMessage({ type: "error", message: error.message });
+  console.error(error);
+  postMessage({ type: "error", message: shortMessage(error) });
 }
