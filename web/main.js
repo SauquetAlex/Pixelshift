@@ -66,6 +66,7 @@ for (const slider of form.querySelectorAll('input[type="range"]')) {
 const files = { source: null, target: null };
 let engineReady = false;
 let running = false;
+let lastRun = null; // the settings of the run in progress
 
 function updateGenerate() {
   generateButton.disabled = !engineReady || running || !files.source || !files.target;
@@ -107,14 +108,46 @@ for (const [name, url] of Object.entries(EXAMPLES)) {
     .then((blob) => setFile(name, new File([blob], url.split("/").pop(), { type: blob.type })));
 }
 
-// Frames, Motion and Reverse only apply to a GIF.
-function showOutputSettings() {
+// Show only the settings that apply: data-mode marks settings for one mode,
+// data-output="gif" those for a GIF (Frames, Motion, Reverse).
+function showSettings() {
+  const mode = form.elements.mode.value;
   const gif = form.elements.output.value === "gif";
-  for (const el of form.querySelectorAll('[data-output="gif"]')) el.hidden = !gif;
-  form.classList.toggle("short", !gif);
+  for (const el of form.querySelectorAll("[data-mode], [data-output]")) {
+    const wrongMode = el.dataset.mode && el.dataset.mode !== mode;
+    const wrongOutput = el.dataset.output && !gif;
+    el.hidden = Boolean(wrongMode || wrongOutput);
+  }
+  // The image labels change with the mode, e.g. Target becomes Palette.
+  for (const label of document.querySelectorAll(".caption-label[data-rearrange]")) {
+    label.textContent = label.dataset[mode];
+  }
 }
-for (const radio of form.elements.output) radio.addEventListener("change", showOutputSettings);
-showOutputSettings();
+for (const radio of [...form.elements.mode, ...form.elements.output]) {
+  radio.addEventListener("change", showSettings);
+}
+showSettings();
+
+// Read a number box, kept inside its min and max.
+function readNumber(id) {
+  const box = document.getElementById(`${id}-value`);
+  const value = Number(box.value) || Number(box.min);
+  return Math.min(Number(box.max), Math.max(Number(box.min), value));
+}
+
+// The keyword arguments for web.run. Settings that do not apply are ignored there.
+function readSettings() {
+  return {
+    size: Math.round(readNumber("size")),
+    lam: readNumber("lam"),
+    interpolate: readNumber("interpolate"),
+    animated: form.elements.output.value === "gif",
+    n_frames: Math.round(readNumber("n_frames")),
+    fluid: form.elements.motion.value === "fluid",
+    scale: Math.round(readNumber("scale")),
+    boomerang: form.elements.boomerang.checked,
+  };
+}
 
 const worker = new Worker("./worker.js", { type: "module" });
 
@@ -131,7 +164,12 @@ worker.onmessage = ({ data }) => {
     updateGenerate();
   } else if (data.type === "done") {
     URL.revokeObjectURL(gifEl.src);
-    const url = URL.createObjectURL(new Blob([data.gif], { type: "image/gif" }));
+    // web.run returns a GIF, or a PNG when only the final image was asked for.
+    const type = lastRun.animated ? "image/gif" : "image/png";
+    const url = URL.createObjectURL(new Blob([data.gif], { type }));
+    downloadEl.download = lastRun.animated ? "pixelshift.gif" : "pixelshift.png";
+    downloadEl.textContent = lastRun.animated ? "Download GIF" : "Download image";
+    gifEl.alt = lastRun.animated ? "Animation of the pixels moving" : "The final image";
     gifEl.src = url;
     downloadEl.href = url;
     gifEl.hidden = false;
@@ -146,8 +184,14 @@ worker.onmessage = ({ data }) => {
     engineStatusEl.className = "error";
   } else if (data.type === "error") {
     progressEl.hidden = false;
-    setStatus(`Error: ${data.message}`, "error");
     running = false;
+    if (data.fatal) {
+      // Python crashed and cannot run again until the page reloads.
+      engineReady = false;
+      setStatus(`${data.message} Reload the page to continue.`, "error");
+    } else {
+      setStatus(data.message, "error");
+    }
     updateGenerate();
   }
 };
@@ -165,16 +209,17 @@ form.addEventListener("submit", async (event) => {
   gifEl.hidden = true;
   emptyEl.hidden = true;
   progressEl.hidden = false;
-  setStatus("Making the GIF…");
+  const mode = form.elements.mode.value;
+  const settings = readSettings();
+  lastRun = settings;
+  setStatus(settings.animated ? "Making the GIF…" : "Making the image…");
 
   // Read the files fresh each run: the buffers are handed over to the worker.
   const [source, target] = await Promise.all([
     files.source.arrayBuffer(),
     files.target.arrayBuffer(),
   ]);
-  // Fixed settings until the settings are wired in the next task.
-  const settings = { size: 48, n_frames: 30 };
-  worker.postMessage({ type: "run", mode: "rearrange", source, target, settings }, [
+  worker.postMessage({ type: "run", mode, source, target, settings }, [
     source,
     target,
   ]);

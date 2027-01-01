@@ -45,3 +45,10 @@ def test_run_boomerang_adds_frames():
 
     with Image.open(io.BytesIO(forward)) as a, Image.open(io.BytesIO(boomerang)) as b:
         assert b.n_frames > a.n_frames
+
+
+def test_run_scale_sets_gif_size():
+    data = run(SOURCE, TARGET, size=16, n_frames=3, scale=2)
+
+    with Image.open(io.BytesIO(data)) as gif:
+        assert gif.size == (32, 32)

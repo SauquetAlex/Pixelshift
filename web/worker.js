@@ -11,6 +11,23 @@ function shortMessage(error) {
   return lines[lines.length - 1];
 }
 
+// How Python reports running out of the browser's memory (at most 4 GB).
+const OUT_OF_MEMORY =
+  /MemoryError|array is too big|Maximum allowed dimension exceeded|Array buffer allocation failed|out of memory/i;
+
+// An error message for the page. After a fatal error Python cannot run again.
+function describeError(error) {
+  const fatal = Boolean(error?.pyodide_fatal_error);
+  if (fatal || OUT_OF_MEMORY.test(String(error?.message || error))) {
+    return {
+      type: "error",
+      message: "Ran out of memory. Try a smaller size or scale.",
+      fatal,
+    };
+  }
+  return { type: "error", message: shortMessage(error), fatal: false };
+}
+
 async function loadEngine() {
   loading("runtime", 0);
   const pyodide = await loadPyodide();
@@ -67,6 +84,6 @@ self.onmessage = async ({ data }) => {
     postMessage({ type: "done", gif: gif.buffer, seconds }, [gif.buffer]);
   } catch (error) {
     console.error(error);
-    postMessage({ type: "error", message: shortMessage(error) });
+    postMessage(describeError(error));
   }
 };

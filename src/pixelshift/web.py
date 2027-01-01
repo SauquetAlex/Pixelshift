@@ -28,6 +28,7 @@ def run(
     n_frames: int = 60,
     lam: float = 0.5,
     fluid: bool = True,
+    scale: int = 3,
     interpolate: float = 1.0,
     boomerang: bool = True,
     animated: bool = True,
@@ -44,6 +45,7 @@ def run(
         lam (float): The weight of position against color (rearrange only).
         fluid (bool): Whether the pixels push each other as they move (rearrange
             only).
+        scale (int): The number of GIF pixels per grid cell (rearrange only).
         interpolate (float): How far to shift the colors, from 0 (old colors) to 1
             (new colors) (recolor only).
         boomerang (bool): Whether the GIF plays forwards, then back.
@@ -68,6 +70,7 @@ def run(
             result["colors"],
             size,
             n_frames,
+            scale=scale,
             fluid=fluid,
             progress=progress,
         )

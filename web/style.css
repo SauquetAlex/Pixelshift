@@ -145,25 +145,14 @@ h1 {
   padding: 24px;
 }
 
-/* Stretches to the bottom of the image column when its content is shorter;
-   Generate sits at the bottom. */
+/* Fits its content. With every setting shown, it ends level with the images. */
 .controls {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  align-self: stretch;
 }
 
 #generate {
-  margin-top: auto;
-}
-
-/* With fewer settings (image output) the panel fits its content instead. */
-.controls.short {
-  align-self: start;
-}
-
-.controls.short #generate {
   margin-top: 8px;
 }
 
