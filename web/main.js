@@ -172,8 +172,11 @@ function onProgress(stage, fraction) {
   if (fraction >= 1) startPhase(index + 1);
 }
 
+// During a run the button cancels it; otherwise it needs the engine and two images.
 function updateGenerate() {
-  generateButton.disabled = !engineReady || running || !files.source || !files.target;
+  generateButton.textContent = running ? "Cancel" : "Generate";
+  generateButton.classList.toggle("secondary", running);
+  generateButton.disabled = !running && (!engineReady || !files.source || !files.target);
 }
 
 async function useExample(name, url) {
@@ -283,9 +286,35 @@ function readSettings() {
   };
 }
 
-const worker = new Worker("./worker.js", { type: "module" });
+let worker = null;
 
-worker.onmessage = ({ data }) => {
+// Start a worker, which loads the engine again. Used on page load and after Cancel.
+function startWorker() {
+  engineReady = false;
+  engineStatusEl.textContent = LOADING.runtime.label;
+  engineStatusEl.className = "";
+  engineFillEl.style.width = "0";
+  engineFillEl.parentElement.hidden = false;
+  worker = new Worker("./worker.js", { type: "module" });
+  worker.onmessage = onWorkerMessage;
+  worker.onerror = onWorkerCrash;
+  updateGenerate();
+}
+
+// A run ended without a result: show the message, mark the phase it stopped in.
+function endRunWithError(message, state = "failed") {
+  stopClock();
+  running = false;
+  progressEl.hidden = false;
+  if (phases[current]) {
+    phases[current].row.classList.remove("waiting");
+    phases[current].row.dataset.state = state;
+  }
+  setStatus(message, state === "failed" ? "error" : "");
+  updateGenerate();
+}
+
+function onWorkerMessage({ data }) {
   if (data.type === "loading") {
     const stage = LOADING[data.stage];
     engineStatusEl.textContent = stage.label;
@@ -315,37 +344,49 @@ worker.onmessage = ({ data }) => {
     resultFootEl.hidden = false;
     running = false;
     updateGenerate();
-  } else if (data.type === "error" && !engineReady) {
+  } else if (data.type === "error" && !running) {
     // The engine failed before any run started.
     engineStatusEl.textContent = `Engine failed: ${data.message}`;
     engineStatusEl.className = "error";
+  } else if (data.type === "error" && data.fatal) {
+    // Python crashed and cannot run again: start a fresh worker.
+    endRunWithError(`${data.message} Restarting the engine…`);
+    worker.terminate();
+    startWorker();
   } else if (data.type === "error") {
-    stopClock();
-    progressEl.hidden = false;
-    // Mark the phase that was running when it failed.
-    if (phases[current]) {
-      phases[current].row.classList.remove("waiting");
-      phases[current].row.dataset.state = "failed";
-    }
-    running = false;
-    if (data.fatal) {
-      // Python crashed and cannot run again until the page reloads.
-      engineReady = false;
-      setStatus(`${data.message} Reload the page to continue.`, "error");
-    } else {
-      setStatus(data.message, "error");
-    }
-    updateGenerate();
+    endRunWithError(data.message);
   }
-};
+}
 
-worker.onerror = (event) => {
-  engineStatusEl.textContent = `Engine failed: ${event.message || "unknown error"}`;
-  engineStatusEl.className = "error";
-};
+// The worker itself failed (not a Python error): while loading or during a run.
+function onWorkerCrash(event) {
+  console.error("Worker error:", event.message, `${event.filename}:${event.lineno}`);
+  if (running) {
+    endRunWithError("The engine stopped unexpectedly. Restarting it…");
+    worker.terminate();
+    startWorker();
+  } else {
+    engineStatusEl.textContent = "Engine failed to load. Reload the page to try again.";
+    engineStatusEl.className = "error";
+  }
+}
+
+// Cancel: stop the worker (Python cannot be interrupted) and start a fresh one.
+// The images and settings stay as they are.
+function cancelRun() {
+  worker.terminate();
+  endRunWithError("Cancelled.", "cancelled");
+  startWorker();
+}
+
+startWorker();
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (running) {
+    cancelRun();
+    return;
+  }
   running = true;
   updateGenerate();
   resultFootEl.hidden = true;
@@ -366,6 +407,7 @@ form.addEventListener("submit", async (event) => {
     files.source.arrayBuffer(),
     files.target.arrayBuffer(),
   ]);
+  if (!running) return; // cancelled while the files were being read
   worker.postMessage({ type: "run", mode, source, target, settings }, [
     source,
     target,

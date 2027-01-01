@@ -569,6 +569,11 @@ input[type="range"] {
   background: var(--nord14);
 }
 
+.stage[data-state="cancelled"] .stage-mark,
+.stage[data-state="cancelled"] .fill {
+  background: var(--nord3);
+}
+
 .stage[data-state="failed"] .stage-mark,
 .stage[data-state="failed"] .fill {
   background: var(--nord11);
@@ -604,6 +609,7 @@ input[type="range"] {
 
 .progress-foot {
   display: flex;
+  align-items: flex-start;
   gap: 16px;
   margin-top: 20px;
   font-size: 14px;
@@ -695,4 +701,9 @@ input[type="range"] {
     padding: 16px;
   }
 
+}
+
+#elapsed {
+  flex: none;
+  white-space: nowrap;
 }

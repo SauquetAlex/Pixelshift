@@ -5,10 +5,20 @@ const PACKAGES = ["numpy", "scipy", "pillow", "micropip"];
 
 const loading = (stage, fraction) => postMessage({ type: "loading", stage, fraction });
 
-// Keep the last line of a Python traceback, which says what went wrong.
-function shortMessage(error) {
+// The last line of a Python traceback says what went wrong, e.g.
+// "ValueError: image must be RGB". Keep that, without the error's class name.
+function lastLine(error) {
   const lines = String(error.message || error).trim().split("\n");
   return lines[lines.length - 1];
+}
+
+function shortMessage(error) {
+  const last = lastLine(error);
+  if (/UnidentifiedImageError|cannot identify image file/.test(last)) {
+    return "One of the images could not be read. Try a PNG or JPEG.";
+  }
+  const text = last.replace(/^[\w.]+(Error|Exception): /, "");
+  return `Something went wrong: ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
 }
 
 // How Python reports running out of the browser's memory (at most 4 GB).
@@ -91,7 +101,7 @@ enginePromise.then(
   () => postMessage({ type: "ready" }),
   (error) => {
     console.error(error);
-    postMessage({ type: "error", message: shortMessage(error) });
+    postMessage({ type: "error", message: lastLine(error) });
   },
 );
 
