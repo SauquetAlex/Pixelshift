@@ -439,6 +439,10 @@ input[type="range"] {
   white-space: nowrap;
 }
 
+.picker-file.error {
+  color: var(--nord11);
+}
+
 .picker-file {
   overflow: hidden;
   text-overflow: ellipsis;

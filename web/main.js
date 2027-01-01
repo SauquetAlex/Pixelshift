@@ -62,11 +62,49 @@ for (const slider of form.querySelectorAll('input[type="range"]')) {
   slider.after(ticks);
 }
 
-// Show the example images in the pickers. Uploads are wired in task 4.
-for (const [name, url] of Object.entries(EXAMPLES)) {
+// The chosen images. They start as the examples and change when a file is picked.
+const files = { source: null, target: null };
+let engineReady = false;
+let running = false;
+
+function updateGenerate() {
+  generateButton.disabled = !engineReady || running || !files.source || !files.target;
+}
+
+function setFile(name, file) {
   const picker = form.elements[name].closest(".picker");
-  picker.querySelector("img").src = url;
-  picker.querySelector(".picker-file").textContent = url.split("/").pop();
+  const img = picker.querySelector("img");
+  const caption = picker.querySelector(".picker-file");
+  if (img.src) URL.revokeObjectURL(img.src);
+
+  // Only keep the file once the browser has shown it, so non-images are refused here.
+  files[name] = null;
+  updateGenerate();
+  caption.textContent = file.name;
+  caption.classList.remove("error");
+  img.onload = () => {
+    files[name] = file;
+    updateGenerate();
+  };
+  img.onerror = () => {
+    img.removeAttribute("src");
+    caption.textContent = "Not an image";
+    caption.classList.add("error");
+  };
+  img.src = URL.createObjectURL(file);
+}
+
+for (const name of ["source", "target"]) {
+  const input = form.elements[name];
+  input.addEventListener("change", () => {
+    if (input.files[0]) setFile(name, input.files[0]);
+  });
+}
+
+for (const [name, url] of Object.entries(EXAMPLES)) {
+  fetch(url)
+    .then((response) => response.blob())
+    .then((blob) => setFile(name, new File([blob], url.split("/").pop(), { type: blob.type })));
 }
 
 // Frames, Motion and Reverse only apply to a GIF.
@@ -89,7 +127,8 @@ worker.onmessage = ({ data }) => {
     engineStatusEl.textContent = "Engine ready";
     engineStatusEl.className = "ready";
     engineFillEl.parentElement.hidden = true;
-    generateButton.disabled = false;
+    engineReady = true;
+    updateGenerate();
   } else if (data.type === "done") {
     URL.revokeObjectURL(gifEl.src);
     const url = URL.createObjectURL(new Blob([data.gif], { type: "image/gif" }));
@@ -99,15 +138,17 @@ worker.onmessage = ({ data }) => {
     timeEl.textContent = `Made in ${data.seconds.toFixed(1)} s`;
     progressEl.hidden = true;
     resultFootEl.hidden = false;
-    generateButton.disabled = false;
-  } else if (data.type === "error" && generateButton.disabled && progressEl.hidden) {
+    running = false;
+    updateGenerate();
+  } else if (data.type === "error" && !engineReady) {
     // The engine failed before any run started.
     engineStatusEl.textContent = `Engine failed: ${data.message}`;
     engineStatusEl.className = "error";
   } else if (data.type === "error") {
     progressEl.hidden = false;
     setStatus(`Error: ${data.message}`, "error");
-    generateButton.disabled = false;
+    running = false;
+    updateGenerate();
   }
 };
 
@@ -116,14 +157,25 @@ worker.onerror = (event) => {
   engineStatusEl.className = "error";
 };
 
-// For now Generate runs the hard-coded example; the inputs are not sent yet.
-form.addEventListener("submit", (event) => {
+form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  generateButton.disabled = true;
+  running = true;
+  updateGenerate();
   resultFootEl.hidden = true;
   gifEl.hidden = true;
   emptyEl.hidden = true;
   progressEl.hidden = false;
-  setStatus("Making the example GIF…");
-  worker.postMessage({ type: "run" });
+  setStatus("Making the GIF…");
+
+  // Read the files fresh each run: the buffers are handed over to the worker.
+  const [source, target] = await Promise.all([
+    files.source.arrayBuffer(),
+    files.target.arrayBuffer(),
+  ]);
+  // Fixed settings until the settings are wired in the next task.
+  const settings = { size: 48, n_frames: 30 };
+  worker.postMessage({ type: "run", mode: "rearrange", source, target, settings }, [
+    source,
+    target,
+  ]);
 });

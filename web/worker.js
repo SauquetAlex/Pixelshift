@@ -11,12 +11,6 @@ function shortMessage(error) {
   return lines[lines.length - 1];
 }
 
-async function fetchBytes(url) {
-  const response = await fetch(new URL(url, import.meta.url));
-  if (!response.ok) throw new Error(`Could not load ${url}`);
-  return new Uint8Array(await response.arrayBuffer());
-}
-
 async function loadEngine() {
   loading("runtime", 0);
   const pyodide = await loadPyodide();
@@ -37,10 +31,15 @@ async function loadEngine() {
   return { pyodide, web };
 }
 
-// Turn two images into GIF bytes. kwargs are passed to web.run as keyword arguments.
+// Turn two image files (ArrayBuffers) into GIF bytes.
+// kwargs are passed to web.run as keyword arguments.
 function makeGif({ pyodide, web }, source, target, kwargs) {
   const toBytes = pyodide.globals.get("bytes");
-  const result = web.run.callKwargs(toBytes(source), toBytes(target), kwargs);
+  const sourceBytes = toBytes(new Uint8Array(source));
+  const targetBytes = toBytes(new Uint8Array(target));
+  const result = web.run.callKwargs(sourceBytes, targetBytes, kwargs);
+  sourceBytes.destroy();
+  targetBytes.destroy();
   const gif = result.toJs();
   result.destroy();
   toBytes.destroy();
@@ -61,11 +60,9 @@ self.onmessage = async ({ data }) => {
   if (data.type !== "run") return;
   try {
     const engine = await enginePromise;
-    // Hard-coded example run, until the page sends the chosen images.
-    const source = await fetchBytes("examples/flamingo.png");
-    const target = await fetchBytes("examples/panther.png");
     const start = performance.now();
-    const gif = makeGif(engine, source, target, { mode: "rearrange", size: 48, n_frames: 30 });
+    const kwargs = { mode: data.mode, ...data.settings };
+    const gif = makeGif(engine, data.source, data.target, kwargs);
     const seconds = (performance.now() - start) / 1000;
     postMessage({ type: "done", gif: gif.buffer, seconds }, [gif.buffer]);
   } catch (error) {
